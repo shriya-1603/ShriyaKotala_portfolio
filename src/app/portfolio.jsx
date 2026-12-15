@@ -1,17 +1,5 @@
 "use client";
 import { useState, useRef, useEffect, useCallback } from "react";
-import dynamic from 'next/dynamic';
-
-const Avatar3D = dynamic(() => import('../components/Avatar3D'), { ssr: false });
-const Portrait3D = dynamic(() => import('../components/Portrait3D'), {
-  ssr: false,
-  loading: () => (
-    <div className="hero-portrait portrait-3d visible">
-      <img src="/portrait3d/f001.jpg?v=1" alt="Shriya Kotala" className="portrait-3d-fallback" />
-    </div>
-  ),
-});
-
 
 const STYLES = `
 @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;800&family=Permanent+Marker&display=swap');
@@ -175,64 +163,23 @@ body {
   box-shadow: 6px 6px 0px white;
 }
 .hero-actions { display: flex; gap: 20px; }
-
-/* INTERACTIVE CHARACTER PORTRAIT */
-.hero-portrait, .scrubber-portrait {
-  position: absolute; right: 3%; top: 50%;
-  transform: translateY(-50%);
-  width: 560px; height: 680px;
-  z-index: 5;
-  pointer-events: none;
-  opacity: 1 !important;
-  visibility: visible !important;
+.hero-portrait {
+  position: absolute; left: 50%; top: 33%;
+  transform: translate(-50%, -50%) rotate(2deg);
+  width: 400px; height: 400px;
+  border: 6px solid var(--ink);
+  border-radius: 255px 15px 225px 15px/15px 225px 15px 255px;
+  box-shadow: 15px 15px 0 var(--yellow);
+  z-index: 5; transition: all 0.4s var(--cb-pop);
+  overflow: hidden;
 }
-.hero-portrait canvas, .scrubber-portrait canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
+.hero-portrait:hover {
+  transform: translate(-50%, -50%) rotate(-1deg) scale(1.04);
+  box-shadow: 20px 20px 0 var(--coral);
+  outline-color: var(--coral);
 }
-/* Glassmorphic interaction hint pill */
-.hero-portrait-hint {
-  position: absolute; bottom: 20px; left: 50%;
-  transform: translateX(-50%);
-  font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 13px;
-  letter-spacing: 1.2px; text-transform: uppercase;
-  color: var(--ink);
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  padding: 8px 18px; border-radius: 30px;
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-  white-space: nowrap; pointer-events: none;
-  animation: bob 3s ease-in-out infinite;
-  z-index: 10;
-  display: flex; align-items: center; gap: 8px;
-}
-[data-theme="dark"] .hero-portrait-hint {
-  background: rgba(20, 20, 20, 0.85);
-  color: #fff; border-color: #fff;
-  box-shadow: 4px 4px 0 #fff;
-}
-.hint-pulse-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: var(--coral);
-  box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.7);
-  animation: hint-pulse 1.8s infinite;
-}
-@keyframes hint-pulse {
-  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.7); }
-  70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(255, 107, 107, 0); }
-  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 107, 107, 0); }
-}
-@media(max-width: 1050px) {
-  .hero-portrait {
-    position: relative; right: auto; top: auto;
-    transform: none; margin: 15px auto 0;
-    width: 340px; height: 420px;
-  }
-  #hero { align-items: center; text-align: center; }
-  .hero-content { max-width: 100%; }
+.hero-portrait img { 
+  width: 100%; height: 100%; object-fit: cover; 
 }
 .hero-symbols {
   position: absolute; inset: 0; pointer-events: none; z-index: 2;
@@ -909,99 +856,6 @@ body {
   margin: 28px auto 0; padding: 14px 28px; max-width: 600px;
   border: 2px dashed var(--teal); border-radius: 8px;
 }
-
-/* CHARACTER SCRUBBER PORTRAIT */
-.scrubber-portrait {
-  position: absolute; right: 3%; top: 50%;
-  transform: translateY(-50%);
-  width: 560px; height: 680px;
-  z-index: 5;
-  pointer-events: none;
-}
-.scrubber-canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-  /* prevent any layout shift while frames load */
-  background: transparent;
-}
-@media(max-width: 1050px) {
-  .scrubber-portrait {
-    position: relative; right: auto; top: auto;
-    transform: none; margin: 15px auto 0;
-    width: 340px; height: 420px;
-  }
-}
-
-/* 3D PORTRAIT (WebGL, depth-displaced gaze frames) */
-.hero-portrait.portrait-3d {
-  width: 660px; height: 540px;
-  right: 1%;
-}
-.portrait-3d-stage { position: absolute; inset: 0; }
-.portrait-3d-canvas {
-  display: block;
-  filter: drop-shadow(10px 12px 0 rgba(26, 26, 46, 0.16));
-}
-[data-theme="dark"] .portrait-3d-canvas {
-  filter: drop-shadow(10px 12px 0 rgba(255, 255, 255, 0.10));
-}
-.portrait-3d-fallback {
-  position: absolute; left: 6%; top: 4%;
-  width: 88%; height: auto;
-  -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, #000 55%, transparent 100%);
-  mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, #000 55%, transparent 100%);
-}
-@media(max-width: 1050px) {
-  .hero-portrait.portrait-3d { width: min(420px, 92vw); height: min(345px, 76vw); right: auto; }
-}
-
-/* CURSOR-INTERACTIVE PORTRAIT (flat fallback when WebGL is unavailable) */
-.cursor-portrait-frame {
-  position: absolute; inset: 0;
-  transform-style: preserve-3d;
-  will-change: transform;
-  -webkit-mask-image: radial-gradient(ellipse 72% 78% at 50% 44%, #000 62%, transparent 100%);
-  mask-image: radial-gradient(ellipse 72% 78% at 50% 44%, #000 62%, transparent 100%);
-}
-.cursor-portrait-canvas, .cursor-portrait-fallback {
-  position: absolute; inset: 0;
-  display: block;
-  width: 100% !important; height: 100% !important;
-  object-fit: cover;
-  transition: opacity 0.2s ease;
-}
-
-/* RECORDING MODE: large visible cursor dot */
-.record-cursor-dot {
-  position: fixed;
-  top: 0; left: 0;
-  width: 36px; height: 36px;
-  border-radius: 50%;
-  background: #ff3333;
-  border: 3px solid #fff;
-  box-shadow: 0 0 12px rgba(255,50,50,0.7), 0 0 24px rgba(255,50,50,0.4);
-  pointer-events: none;
-  z-index: 99999;
-  /* The inline transform from JS positions it; subtract half the size to center it on the point */
-  /* We append a -50%,-50% offset via the CSS property so JS only needs to supply the position */
-}
-
-/* REC badge */
-.record-badge {
-  position: fixed;
-  top: 16px; left: 50%;
-  transform: translateX(-50%);
-  font-family: 'Bangers', cursive;
-  font-size: 20px; letter-spacing: 2px;
-  color: #fff;
-  background: #cc0000;
-  padding: 6px 20px; border-radius: 4px;
-  border: 2px solid #fff;
-  box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
-  z-index: 99998;
-  animation: hint-pulse 1s infinite;
-}
 `;
 
 const skillCategories = [
@@ -1411,30 +1265,7 @@ function Character({ expression, eyeOffset }) {
   );
 }
 
-function InteractiveCharacter({ recordingMode }) {
-  const [hasInteracted, setHasInteracted] = useState(false);
-
-  useEffect(() => {
-    if (recordingMode) return;
-    const onMove = () => { if (!hasInteracted) setHasInteracted(true); };
-    window.addEventListener('mousemove', onMove, { once: true, passive: true });
-    return () => window.removeEventListener('mousemove', onMove);
-  }, [hasInteracted, recordingMode]);
-
-  return (
-    <Portrait3D recordingMode={recordingMode} />
-  );
-}
-
 function HeroSection({ scrollToSection }) {
-  const [recordingMode, setRecordingMode] = useState(false);
-
-  useEffect(() => {
-    // Detect ?record=linkedin in the URL — checked only once on mount
-    const params = new URLSearchParams(window.location.search);
-    setRecordingMode(params.get('record') === 'linkedin');
-  }, []);
-
   return (
     <section id="hero">
       <div className="speed-line" style={{top: '20%', left: '-10%', animationDelay: '0s'}}></div>
@@ -1464,7 +1295,9 @@ function HeroSection({ scrollToSection }) {
           <button className="btn btn-outline" onClick={()=>scrollToSection("contact")}>SIGNAL ME</button>
         </div>
       </div>
-      <InteractiveCharacter recordingMode={recordingMode} />
+      <div className="hero-portrait reveal" style={{transitionDelay:"0.7s"}}>
+        <img src="/headshot.jpg" alt="Shriya Kotala Portrait" />
+      </div>
     </section>
   );
 }
@@ -1590,7 +1423,7 @@ function ExperienceSection() {
       <div style={{ display: "flex", flexDirection: "column", gap: "30px", maxWidth: "900px", margin: "0 auto" }}>
         {experiences.map((exp, idx) => (
           <div 
-            key={exp.company + exp.role}
+            key={exp.company + exp.role} 
             className="comic-panel reveal" 
             style={{ 
               transitionDelay: `${0.1 + idx * 0.1}s`,
