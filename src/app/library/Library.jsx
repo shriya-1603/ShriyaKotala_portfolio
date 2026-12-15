@@ -572,10 +572,13 @@ export function BookReader({ volume, ctx, origin, closing, onClosed }) {
     : f === 1 ? `CONTENTS · PAGE 1 / ${pages.length}`
     : `PAGES ${2 * f - 2}–${Math.min(pages.length, 2 * f - 1)} / ${pages.length}`;
 
+  const closingNow = phase === "closing" || phase === "flyback";
   return (
-    <div className={`reader${phase === "open" ? " is-open" : ""}${phase === "closing" || phase === "flyback" ? " is-closing" : ""}`}
+    <>
+    {/* the dimmed room sits under the book; the guide and her effects play between the two */}
+    <div className={`reader-backdrop${closingNow ? " is-closing" : ""}`} onClick={ctx.onClose} />
+    <div className={`reader${phase === "open" ? " is-open" : ""}${closingNow ? " is-closing" : ""}`}
       role="dialog" aria-modal="true" aria-label={`Vol.${volume.vol}: ${volume.title} (${volume.label})`}>
-      <div className="reader-backdrop" onClick={ctx.onClose} />
       <div className="reader-top">
         <span className="reader-vol">VOL.{volume.vol} · <Romaji text={volume.title} /> <em>{volume.label}</em></span>
         <button className="reader-close" onClick={ctx.onClose}>✕ BACK TO SHELF</button>
@@ -640,6 +643,7 @@ export function BookReader({ volume, ctx, origin, closing, onClosed }) {
         </div>
       )}
     </div>
+    </>
   );
 }
 

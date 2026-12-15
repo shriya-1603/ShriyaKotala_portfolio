@@ -213,18 +213,19 @@ button.spine:focus-visible { box-shadow: 0 0 0 3px var(--coral), 8px 10px 0 rgba
 }
 
 /* ============ READER ============ */
-.reader {
-  position: fixed; inset: 0; z-index: 5000;
+.reader { /* above the guide and her effects; only its own controls catch the pointer */
+  position: fixed; inset: 0; z-index: 5100; pointer-events: none;
   display: flex; align-items: center; justify-content: center;
 }
+.reader > * { pointer-events: auto; }
 .reader-backdrop {
-  position: absolute; inset: 0;
+  position: fixed; inset: 0; z-index: 5000;
   background-color: rgba(10,10,12,0.82);
   background-image: radial-gradient(circle, rgba(255,255,255,0.07) 1.2px, transparent 1.3px);
   background-size: 10px 10px;
   animation: fade-in 0.4s ease both;
 }
-.reader.is-closing .reader-backdrop { animation: fade-out 0.5s ease 0.55s both; }
+.reader-backdrop.is-closing { animation: fade-out 0.5s ease 0.55s both; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 .reader-top {
@@ -610,7 +611,7 @@ button.spine:focus-visible { box-shadow: 0 0 0 3px var(--coral), 8px 10px 0 rgba
 .pga-line { position: relative; font-family: 'Bangers', cursive; letter-spacing: 0.12em; font-size: clamp(15px, 4.4cqi, 24px); background: var(--page); border: 2.5px solid var(--page-ink); padding: 1.4cqi 3cqi; }
 
 /* the cartoon guide stays on screen beside an open book on wide screens */
-@media (min-width: 1180px) { body.reader-open .character-wrap { z-index: 5100; } }
+@media (min-width: 900px) { body.reader-open .character-wrap { z-index: 5050; } } /* over the backdrop, under the book */
 @media (max-width: 899px) { body.reader-open .character-wrap { display: none; } }
 
 @media (prefers-reduced-motion: reduce) {

@@ -870,10 +870,10 @@ body {
 `;
 
 const expressions = {
-  wave:     { mouthD: "M 190 235 C 195 245 205 245 210 235", eyebrowDY: 0,  anim: "bob 3s ease-in-out infinite",            armState: "waving",      bubble: "Hi! I'm Shriya 👋" },
+  wave:     { mouthD: "M 190 235 C 195 245 205 245 210 235", eyebrowDY: 0,  anim: "bob 3s ease-in-out infinite",            armState: "default",     bubble: "Hi! I'm Shriya" },
   thinking: { mouthD: "M 192 238 C 195 240 205 240 208 238", eyebrowDY: -4, anim: "bob 4s ease-in-out infinite",            armState: "default",     bubble: "Let me introduce myself..." },
-  serious:  { mouthD: "M 190 245 C 195 235 205 235 210 245",                  eyebrowDY: 8,  anim: "bob 4s ease-in-out infinite",            armState: "power-pose",   bubble: "These are my powers 🔥", eyeType: "fire", hasHeadband: true },
-  excited:  { mouthD: "M 185 235 C 195 255 205 255 215 235", eyebrowDY: -6, anim: "excited-bounce 0.8s ease-in-out infinite",armState: "raised-both", bubble: "Check these out! 🚀" },
+  serious:  { mouthD: "M 190 245 C 195 235 205 235 210 245",                  eyebrowDY: 8,  anim: "bob 4s ease-in-out infinite",            armState: "power-pose",   bubble: "These are my powers!", eyeType: "fire", hasHeadband: true },
+  excited:  { mouthD: "M 185 235 C 195 255 205 255 215 235", eyebrowDY: -6, anim: "excited-bounce 0.8s ease-in-out infinite",armState: "raised-both", bubble: "Check these out!" },
   bye:      { mouthD: "M 190 235 C 195 245 205 245 210 235", eyebrowDY: 0,  anim: "bob 3s ease-in-out infinite",            armState: "waving",      bubble: "Let's connect! 💌" },
 };
 
@@ -936,9 +936,90 @@ function CursorLayer() {
   );
 }
 
+/* ---------- the guide's moments: a bow, a thunder burst, anime pop-ins ---------- */
+
+// A jagged lightning path from the top of its box down `len` px.
+function boltPath(len, jag, steps = 8) {
+  let x = 0;
+  let d = "M0 0";
+  for (let i = 1; i <= steps; i++) {
+    x += (Math.random() - 0.5) * jag;
+    if (i === steps) x *= 0.3;
+    d += ` L${x.toFixed(1)} ${((len * i) / steps).toFixed(1)}`;
+  }
+  return d;
+}
+
+/* Thunder for the Skills volume: one bolt strikes her, small cracks spark around the screen. */
+function ThunderFX() {
+  const [strike] = useState(() => ({ n: 1, a: boltPath(600, 90), b: boltPath(600, 50) })); // one strike
+  const [cracks, setCracks] = useState([]);
+  useEffect(() => {
+    let id = 0;
+    const crackTimer = setInterval(() => {
+      const len = 50 + Math.random() * 90;
+      setCracks((c) => [...c.slice(-6), {
+        id: ++id, len, d: boltPath(len, 34, 5),
+        x: 6 + Math.random() * 82, y: 10 + Math.random() * 72, rot: Math.random() * 360,
+      }]);
+    }, 360);
+    return () => clearInterval(crackTimer);
+  }, []);
+  return (
+    <div className="thunder-layer" aria-hidden="true">
+      <div key={`flash${strike.n}`} className="thunder-flash" />
+      <svg key={`bolt${strike.n}`} className="thunder-strike" viewBox="-80 0 160 600" preserveAspectRatio="none">
+        <path d={strike.a} />
+        <path d={strike.b} className="thin" />
+      </svg>
+      {cracks.map((c) => (
+        <svg key={c.id} className="thunder-crack" viewBox={`-30 0 60 ${c.len.toFixed(0)}`} width="60" height={c.len.toFixed(0)}
+          style={{ left: `${c.x}vw`, top: `${c.y}vh`, rotate: `${c.rot}deg` }}>
+          <path d={c.d} />
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+let bowedThisLoad = false;
+const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
 /* The cartoon guide's eyes follow the mouse; only this component re-renders. */
 function TrackedCharacter({ expression }) {
   const [eye, setEye] = useState({ x: 0, y: 0 });
+  // Each mood gets one short moment when its book opens, then she goes back to normal:
+  // landing → two bows; Skills → a few seconds of thunder; Projects → one round of
+  // anime pop-ins at the four corners, then she hops at home in the bottom right.
+  const [fx, setFx] = useState(null);
+  const [pop, setPop] = useState(null);
+  const [quiet, setQuiet] = useState(false); // hides the speech bubble once the pop-ins are done
+  useEffect(() => {
+    setFx(null); setPop(null); setQuiet(false);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timers = [];
+    const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+    if (expression === "wave") {
+      if (bowedThisLoad) return () => timers.forEach(clearTimeout); // only on first load / refresh
+      const start = Math.max(500, 2700 - performance.now());           // waits for the curtain
+      at(start, () => { bowedThisLoad = true; setFx("bow"); });
+      at(start + 5400, () => setFx(null));
+    } else if (expression === "serious") {
+      at(300, () => setFx("thunder"));
+      at(2100, () => setFx(null));
+    } else if (expression === "excited") {
+      shuffle(["tl", "tr", "bl"]).forEach((corner, i) => at(500 + i * 1150, () => setPop({ corner, n: i })));
+      at(500 + 3 * 1150, () => { setPop(null); setFx("land"); setQuiet(true); }); // drop back in at home…
+      at(500 + 3 * 1150 + 700, () => setFx(null));                                 // …and hop, without the bubble
+    }
+    return () => timers.forEach(clearTimeout);
+  }, [expression]);
+  useEffect(() => {
+    const b = document.body.dataset;
+    if (fx) b.charfx = fx; else delete b.charfx;
+    if (pop) { b.charpop = pop.corner; b.charpopN = pop.n % 2 ? "b" : "a"; } else { delete b.charpop; delete b.charpopN; }
+  }, [fx, pop]);
+  useEffect(() => () => { const b = document.body.dataset; delete b.charfx; delete b.charpop; delete b.charpopN; }, []);
   useEffect(() => {
     const target = { x: 0, y: 0 };
     const cur = { x: 0, y: 0 };
@@ -965,10 +1046,15 @@ function TrackedCharacter({ expression }) {
     raf = requestAnimationFrame(loop);
     return () => { window.removeEventListener("mousemove", onMove); cancelAnimationFrame(raf); };
   }, []);
-  return <Character expression={expression} eyeOffset={eye} />;
+  return (
+    <>
+      <Character expression={expression} eyeOffset={eye} popKey={pop?.n} quiet={quiet} />
+      {fx === "thunder" && <ThunderFX />}
+    </>
+  );
 }
 
-function Character({ expression, eyeOffset }) {
+function Character({ expression, eyeOffset, popKey, quiet }) {
   const expr = expressions[expression] || expressions.wave;
   const { mouthD, eyebrowDY, anim, armState, bubble, eyeType, hasHeadband } = expr;
   
@@ -985,7 +1071,7 @@ function Character({ expression, eyeOffset }) {
   
   return (
     <div className="character-wrap" style={{animation:anim}}>
-      {bubble&&<div className="speech-bubble" style={{bottom: "325px", left: "50%", transform: "translateX(-50%)"}} key={bubble}>{bubble}</div>}
+      {bubble&&!quiet&&<div className="speech-bubble" style={{bottom: "325px", left: "50%", transform: "translateX(-50%)"}} key={`${bubble}${popKey ?? ""}`}>{bubble}</div>}
       <svg className="character-svg" viewBox="0 0 400 600" width="220" style={{overflow:"visible",display:"block"}} aria-hidden="true">
         <defs>
           <linearGradient id="hairHighlight" x1="0%" y1="0%" x2="100%" y2="0%">
