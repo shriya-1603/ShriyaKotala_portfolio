@@ -1,9 +1,13 @@
 "use client";
-import { Fragment, useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { MOTION_STYLES } from "./motion-styles";
+import { MANGA_STYLES } from "./manga-styles";
+import { LIBRARY_STYLES } from "./library/library-styles";
+import { Library } from "./library/Library";
+import { VOLUMES } from "./library/volumes";
 
 const STYLES = `
-@import url('https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;800&family=Permanent+Marker&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Dela+Gothic+One&family=Kaisei+Tokumin:wght@700;800&family=Nunito:wght@400;700;800&family=Oswald:wght@500;600&family=Reggae+One&family=Yuji+Boku&family=Permanent+Marker&display=swap');
 :root {
   /* LIGHT MODE (Classic Comic) */
   --cream: #fffdf5;
@@ -865,108 +869,6 @@ body {
 }
 `;
 
-const skillCategories = [
-  {
-    title: "AI / ML & Agentic AI", emoji: "🧠",
-    tags: ["PyTorch", "LangChain", "FAISS", "BERT", "Ollama", "LLM Integration", "RAG Pipelines", "OpenCV", "CBAM", "U-Net"]
-  },
-  {
-    title: "Backend & APIs", emoji: "⚙️",
-    tags: ["Python", "Java", "TypeScript", "JavaScript", "C#", "C++", "SQL", "FastAPI", "Flask", "Node.js", "ASP.NET", "REST API Design", "Webhooks", "High Throughput Ingestion"]
-  },
-  {
-    title: "Databases", emoji: "💾",
-    tags: ["PostgreSQL", "MongoDB", "DynamoDB", "Snowflake", "Neo4j", "Query Optimization", "Schema Design", "Data Modeling"]
-  },
-  {
-    title: "Cloud & Infrastructure", emoji: "☁️",
-    tags: ["AWS (S3, Lambda, DynamoDB, EC2)", "Docker", "Kubernetes", "CI/CD", "Git", "Distributed Orchestration", "Azure DevOps"]
-  },
-  {
-    title: "Fundamentals", emoji: "📚",
-    tags: ["Data Structures", "Algorithms", "OOP", "System Design", "Code Review", "Unit Testing", "Agile"]
-  }
-];
-
-const projects = [
-  {
-    id: "01", title: "RepoMind: AI-Powered Codebase Intelligence Platform",
-    tags: ["Python", "FastAPI", "React", "Neo4j", "RAG"],
-    description: "A full-stack platform that turns GitHub repositories into queryable dependency and call graphs for code search, change impact analysis, architecture views and Claude-powered onboarding with file-level citations. A hybrid retrieval engine combining BM25F, Qwen3 embeddings, reciprocal rank fusion and graph-based query routing raised top-3 file retrieval accuracy from 78.3% to 98.3% on 60 held-out questions at 38 ms p95 latency.",
-    metric: "98.3% Top-3 Retrieval @ 38ms p95", status: "PRODUCTION", statusColor: "var(--teal)",
-    link: "https://github.com/shriya-1603/RepoMind",
-    architecture: `GitHub Repo → AST Parsing → Dependency & Call Graphs (Neo4j)
-                                         ↓
-    Hybrid Retrieval: BM25F + Qwen3 Embeddings → Reciprocal Rank Fusion
-                                         ↓
-    Graph-based Query Routing → Claude Answers with File-level Citations`
-  },
-  {
-    id: "02", title: "RAG Document Q&A: Fully Local Question Answering",
-    tags: ["Python", "LangChain", "FAISS", "Ollama", "Llama 3"],
-    description: "A fully local question-answering system over PDF, DOCX and TXT files using LangChain, FAISS and Llama 3 via Ollama. The vector index persists so files are embedded once, and every answer links to the passages it retrieved.",
-    metric: "Cited Answers, 100% Local", status: "PRODUCTION", statusColor: "var(--teal)",
-    link: "https://github.com/shriya-1603/rag-qa-system",
-    demo: "https://rag-app-system.streamlit.app/",
-    architecture: `Upload (PDF/DOCX/TXT) → Asynchronous Ingestion & Parsing
-                                         ↓
-    Semantic Chunking & Embedding → Persistent FAISS Vector DB
-                                         ↓
-    User Query → LangChain Retriever → Local Llama 3 (Ollama)`
-  },
-  {
-    id: "03", title: "Uncertainty-Aware MRI-to-CT Synthesis (MS Capstone)",
-    tags: ["PyTorch", "CBAM U-Net", "Deep Ensembles", "MC Dropout", "CUDA"],
-    description: "Trained and compared 4 U-Net variants on SynthRAD2023 with 3-fold cross-validation; the CBAM attention U-Net reached 51.4 HU MAE, 28.08 dB PSNR and 0.8656 SSIM. Monte Carlo Dropout and a 5-model deep ensemble produce voxel-level uncertainty maps that correlate with observed error (Spearman ρ = 0.79, p < 0.0001).",
-    metric: "51.4 HU MAE · 0.8656 SSIM", status: "RESEARCH", statusColor: "var(--coral)",
-    link: "https://github.com/shriya-1603/uncertainty-aware-mri-ct-synthesis",
-    architecture: `Brain MRI (SynthRAD2023) → 4 U-Net Variants (3-fold CV) → Synthetic CT
-                                      ↓
-    Voxel-wise Uncertainty (5-model Deep Ensemble + MC Dropout)
-                                      ↓
-    Uncertainty Maps vs Observed Error (Spearman ρ = 0.79, p < 0.0001)`
-  },
-  {
-    id: "04", title: "CV Platform: Real-Time Computer Vision Web App",
-    tags: ["Flask", "React", "OpenCV", "MediaPipe", "Docker"],
-    description: "Eight real-time CV modules (face login, camera calibration, ArUco segmentation, MediaPipe pose and hand tracking) in a 2,300+ line Flask and React app with session-isolated REST APIs, MJPEG streaming and a single Docker deployment with CI/CD.",
-    metric: "8 Real-Time CV Modules", status: "COMPLETE", statusColor: "var(--teal)",
-    link: "https://github.com/shriya-1603/cv-platform",
-    architecture: `Client (React UI) → Session-isolated REST APIs (Flask)
-                                         ↓
-    8 CV Modules: Face Login · Calibration · ArUco · Pose & Hand Tracking
-                                         ↓
-    Live MJPEG Streams → Single Docker Deployment with CI/CD`
-  },
-  {
-    id: "05", title: "The Embedding Gazette: Interactive NLP News Explorer",
-    tags: ["Python", "Streamlit", "Transformers", "scikit-learn", "NLP"],
-    description: "Engineered an end-to-end NLP system comparing 5 text representations (Bag-of-Words to fine-tuned BERT) achieving up to 94.2% classification accuracy. Developed a newspaper-themed Streamlit UI featuring a real-time BBC RSS headlines classifier and an interactive t-SNE embedding space visualization for 1,500+ articles.",
-    metric: "94.2% BERT Accuracy", status: "PRODUCTION", statusColor: "var(--teal)",
-    link: "https://github.com/shriya-1603/Automated-News-Categorizaton-Using-Deep-Learning-and-Machine-Learning",
-    demo: "https://huggingface.co/spaces/shriya-1603/news-embedding-explorer",
-    architecture: `News Text / RSS Feed → Preprocessing & Cleaning (NLTK)
-                                         ↓
-    Feature Extraction (BoW / TF-IDF / Word2Vec / BERT / Fine-tuned BERT)
-                                         ↓
-    Classifier Suite (Naive Bayes / Logistic Regression / BERT Sequence Classification)
-                                         ↓
-    Visualisations (Plotly t-SNE) & Streamlit Newspaper Front-end`
-  },
-  {
-    id: "06", title: "Padel Analytics: Sports Video Analytics Pipeline",
-    tags: ["PyTorch", "YOLOv8", "OpenCV", "TrackNet", "Computer Vision"],
-    description: "Turns raw match video into player heatmaps, ball trajectories and shot labels by chaining YOLOv8 and Faster R-CNN detection, TrackNet ball tracking, homography court mapping and ResNet-50 pose estimation.",
-    metric: "Shot-by-Shot Match Breakdown", status: "COMPLETE", statusColor: "var(--teal)",
-    link: "https://github.com/shriya-1603/Padel_Analytics",
-    architecture: `Raw Match Video → Player Detection (YOLOv8 + Faster R-CNN)
-                                         ↓
-    Ball Tracking (TrackNet) + Homography Court Mapping
-                                         ↓
-    Pose Estimation (ResNet-50) → Heatmaps, Trajectories & Shot Labels`
-  }
-];
-
 const expressions = {
   wave:     { mouthD: "M 190 235 C 195 245 205 245 210 235", eyebrowDY: 0,  anim: "bob 3s ease-in-out infinite",            armState: "waving",      bubble: "Hi! I'm Shriya 👋" },
   thinking: { mouthD: "M 192 238 C 195 240 205 240 208 238", eyebrowDY: -4, anim: "bob 4s ease-in-out infinite",            armState: "default",     bubble: "Let me introduce myself..." },
@@ -975,83 +877,7 @@ const expressions = {
   bye:      { mouthD: "M 190 235 C 195 245 205 245 210 235", eyebrowDY: 0,  anim: "bob 3s ease-in-out infinite",            armState: "waving",      bubble: "Let's connect! 💌" },
 };
 
-const sectionExpressions = { hero: "wave", about: "thinking", experience: "thinking", skills: "serious", projects: "excited", contact: "bye" };
-
-const badges = [
-  { t: "MS Computer Science (3.99 GPA)", bg: "var(--yellow)" },
-  { t: "B.Tech AI & ML (3.7 GPA)", bg: "var(--coral)" },
-  { t: "Former Associate SWE @ Micron", bg: "var(--teal)" },
-  { t: "Graduate Research Assistant @ GSU", bg: "#ff5e62" },
-  { t: "Oracle Fusion AI Agent Studio", bg: "var(--yellow)" },
-  { t: "AWS Certified Practitioner", bg: "var(--coral)" }
-];
-
 function lerp(a, b, t) { return a + (b - a) * t; }
-function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-
-/* Splits text into per-letter spans (indexed via --i) so CSS can stagger them. */
-function SplitText({ text, start = 0 }) {
-  let i = start;
-  const words = text.split(" ");
-  return (
-    <span aria-hidden="true">
-      {words.map((w, wi) => (
-        <Fragment key={wi}>
-          <span className="split-word">
-            {[...w].map((ch) => {
-              const k = i++;
-              return (
-                <span key={k} className="split-char" style={{ "--i": k }}>
-                  <span className="split-inner">{ch}</span>
-                </span>
-              );
-            })}
-          </span>
-          {wi < words.length - 1 ? " " : ""}
-        </Fragment>
-      ))}
-    </span>
-  );
-}
-
-function SectionTitle({ text, chapter }) {
-  return (
-    <h2 className="section-title" data-chapter={chapter} aria-label={text}>
-      <SplitText text={text} />
-    </h2>
-  );
-}
-
-/* Narrator band between chapters: a caption box over two scroll-driven marquees. */
-function CaptionBand({ caption, word }) {
-  const row = Array.from({ length: 8 }, (_, k) => <span key={k}>{word} ★</span>);
-  return (
-    <div className="caption-band" data-band aria-hidden="true">
-      <div className="caption-marquee">{row}</div>
-      <div className="caption-marquee rev">{row}</div>
-      <div className="caption-box reveal">{caption}</div>
-    </div>
-  );
-}
-
-const chapters = {
-  about: { num: "CH.01", title: "MISSION PROFILE" },
-  experience: { num: "CH.02", title: "SERVICE RECORD" },
-  skills: { num: "CH.03", title: "POWER LEVELS" },
-  projects: { num: "CH.04", title: "CASE FILES" },
-  contact: { num: "CH.05", title: "LET'S CONNECT" },
-};
-
-function ChapterHud({ section }) {
-  const ch = chapters[section];
-  return (
-    <div className={`chapter-hud${ch ? "" : " is-hidden"}`} aria-hidden="true">
-      <div className="chapter-hud-num">{ch ? ch.num : "CH.00"}</div>
-      <div className="chapter-hud-title" key={section}>{ch ? ch.title : "COVER"}</div>
-    </div>
-  );
-}
-
 /* Custom cursor + trail, kept in their own component so moving the mouse
    doesn't re-render the whole page. The dot is positioned via direct DOM writes. */
 function CursorLayer() {
@@ -1140,64 +966,6 @@ function TrackedCharacter({ expression }) {
     return () => { window.removeEventListener("mousemove", onMove); cancelAnimationFrame(raf); };
   }, []);
   return <Character expression={expression} eyeOffset={eye} />;
-}
-
-/* One rAF-throttled scroll loop that feeds every scroll-linked effect via CSS variables. */
-function useScrollFx() {
-  useEffect(() => {
-    const root = document.documentElement;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const vh = window.innerHeight;
-      const max = root.scrollHeight - vh;
-      root.style.setProperty("--scroll-p", max > 0 ? (window.scrollY / max).toFixed(4) : "0");
-
-      const hero = document.getElementById("hero");
-      if (hero) {
-        const r = hero.getBoundingClientRect();
-        hero.style.setProperty("--hp", clamp01(-r.top / r.height).toFixed(4));
-      }
-
-      document.querySelectorAll("[data-band]").forEach((b) => {
-        const r = b.getBoundingClientRect();
-        if (r.bottom < -200 || r.top > vh + 200) return;
-        b.style.setProperty("--bp", clamp01((vh - r.top) / (vh + r.height)).toFixed(4));
-      });
-
-      const tl = document.querySelector("[data-timeline]");
-      if (tl) {
-        const r = tl.getBoundingClientRect();
-        tl.style.setProperty("--tp", clamp01((vh * 0.6 - r.top) / r.height).toFixed(4));
-      }
-
-      const pin = document.querySelector('[data-pin="on"]');
-      if (pin) {
-        const r = pin.getBoundingClientRect();
-        const shift = Number(pin.dataset.shift) || 0;
-        const span = r.height - vh;
-        const p = span > 0 ? clamp01(-r.top / span) : 0;
-        pin.style.setProperty("--pp", p.toFixed(4));
-        const track = pin.querySelector(".projects-track");
-        if (track) track.style.transform = `translate3d(${(-p * shift).toFixed(1)}px, 0, 0)`;
-        const n = Number(pin.dataset.count) || 1;
-        const counter = pin.querySelector("[data-counter]");
-        if (counter) {
-          const idx = String(Math.min(n, Math.floor(p * n) + 1)).padStart(2, "0");
-          if (counter.textContent !== idx) counter.textContent = idx;
-        }
-      }
-    };
-    const request = () => { if (!raf) raf = requestAnimationFrame(update); };
-    window.addEventListener("scroll", request, { passive: true });
-    window.addEventListener("resize", request);
-    update();
-    return () => {
-      window.removeEventListener("scroll", request);
-      window.removeEventListener("resize", request);
-      cancelAnimationFrame(raf);
-    };
-  }, []);
 }
 
 function Character({ expression, eyeOffset }) {
@@ -1484,397 +1252,6 @@ function Character({ expression, eyeOffset }) {
   );
 }
 
-function HeroSection({ scrollToSection }) {
-  return (
-    <section id="hero">
-      <div className="speed-line" style={{top: '20%', left: '-10%', animationDelay: '0s'}}></div>
-      <div className="speed-line" style={{top: '50%', left: '-20%', animationDelay: '1.5s'}}></div>
-      <div className="speed-line" style={{top: '80%', left: '-5%', animationDelay: '0.8s'}}></div>
-      
-      <div className="hero-symbols">
-        <div className="symbol symbol-1">BAM!</div>
-        <div className="symbol symbol-2">POW!</div>
-        <div className="symbol symbol-3">★</div>
-      </div>
-      <div className="hero-content">
-        <h1 className="hero-title" aria-label="Shriya Kotala">
-          <span style={{display:"block"}}><SplitText text="SHRIYA" /></span>
-          <span style={{display:"block",color:"var(--coral)"}}><SplitText text="KOTALA" start={6} /></span>
-        </h1>
-        <p className="hero-sub reveal" style={{transitionDelay:"0.5s"}}>
-          AI/ML Engineer building Agentic AI systems, LLM workflows, and production-ready ML applications.
-          <span className="hero-quick-facts">
-            <span>🎓 MS CS @ Georgia State (3.99 GPA)</span>
-            <span>💼 Former Associate SWE @ Micron</span>
-            <span>🚀 Open to AI/ML &amp; SWE Roles</span>
-          </span>
-        </p>
-        <div className="hero-actions reveal" style={{transitionDelay:"0.6s"}}>
-          <button className="btn btn-primary" onClick={()=>scrollToSection("projects")}>VIEW MISSION →</button>
-          <button className="btn btn-outline" onClick={()=>scrollToSection("contact")}>SIGNAL ME</button>
-        </div>
-      </div>
-      <div className="hero-portrait reveal" style={{transitionDelay:"0.7s"}}>
-        <img src="/headshot.jpg" alt="Shriya Kotala Portrait" />
-      </div>
-      <div className="scroll-cue" aria-hidden="true">
-        TURN THE PAGE
-        <span className="scroll-cue-arrow">↓</span>
-      </div>
-    </section>
-  );
-}
-
-function AboutSection() {
-  return (
-    <section id="about">
-      <div style={{textAlign:"left",marginBottom:0}}>
-        <SectionTitle text="MISSION PROFILE" chapter="CHAPTER 01" />
-      </div>
-      <div className="about-grid">
-        <div className="dossier-card reveal-left">
-          <div className="dossier-header">📁 AGENT PROFILE: SHRIYA KOTALA</div>
-          <div className="dossier-body">
-            {[
-              {icon:"🎓",label:"Education",val:"MS Computer Science, GSU (3.99)"},
-              {icon:"📜",label:"Undergrad",val:"B.Tech CS (AI & ML), KMIT (3.7)"},
-              {icon:"💼",label:"Experience",val:"Graduate Research Assistant & Former Associate SWE"},
-              {icon:"🛠️",label:"Versatility",val:"AI/ML & Software Engineering"},
-              {icon:"🚀",label:"Goal",val:"AI/ML Engineer / SWE Roles"},
-            ].map(r=>(
-              <div key={r.label} className="dossier-row">
-                <span className="dossier-icon">{r.icon}</span>
-                <span className="dossier-label">{r.label}</span>
-                <span>{r.val}</span>
-              </div>
-            ))}
-          </div>
-          <div className="confidential-stamp">CLASSIFIED</div>
-        </div>
-        <div>
-          <div className="comic-panel reveal-right" style={{transitionDelay:"0.1s"}}>
-            <div className="panel-num">[01] THE ENGINEER</div>
-            <p style={{lineHeight:1.7,fontSize:14}}>
-              AI/ML engineer with experience building production-ready ML systems, evaluation pipelines, and scalable software solutions. I work at the intersection of Artificial Intelligence and Software Engineering, bridging research-grade models with robust, production-ready applications. Pursuing MS Computer Science at Georgia State University (3.99 GPA).
-            </p>
-          </div>
-          <div className="comic-panel reveal-right" style={{transitionDelay:"0.2s"}}>
-            <div className="panel-num">[02] PRODUCTION-READY</div>
-            <p style={{lineHeight:1.7,fontSize:14}}>
-              As an Associate Software Engineer at Micron Technology, I engineered core backend REST APIs using ASP.NET Web API and C#, and integrated high-throughput Snowflake analytics pipelines. I specialize in end-to-end systems that are not just technically advanced, but genuinely reliable, maintainable, and scalable in real-world settings.
-            </p>
-          </div>
-          <div className="comic-panel reveal-right" style={{transitionDelay:"0.3s"}}>
-            <div className="panel-num">[03] THE BUILDER</div>
-            <p style={{lineHeight:1.7,fontSize:14}}>
-              From agentic LLM pipelines and medical imaging systems to containerized CV platforms and full-stack applications, I build systems that ship. A natural problem-solver who thrives when cutting-edge research meets real-world engineering constraints.
-            </p>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ExperienceSection() {
-  const experiences = [
-    {
-      company: "HESTIA Lab, Georgia State University",
-      role: "Volunteer Researcher, Machine Learning",
-      period: "Oct 2026 – Present",
-      location: "Atlanta, GA (Remote)",
-      bullets: [
-        "Researching zero-shot vision-language model reasoning for driver takeover classification on the BATON dataset, with a human-in-the-loop evaluation framework combining visual context, driver behavior and vehicle telemetry.",
-        "Built a modular Python pipeline for takeover detection, temporal consistency checks and lossless FFmpeg extraction of 15-second event windows with matching vehicle sensor data.",
-        "Validated the pipeline with 48 automated tests on synthetic driving data covering event detection, frame-level accuracy, synchronization and data integrity."
-      ]
-    },
-    {
-      company: "Georgia State University",
-      role: "Graduate Research Assistant, Software Engineering",
-      period: "Jan 2025 – May 2026",
-      location: "Atlanta, GA",
-      bullets: [
-        "Cut manual data review time by 60% across 8 research studies by co-developing a Flask and WebSocket analytics platform that visualizes behavioral experiment data in real time at under 50 ms latency.",
-        "Improved the reliability of 8-hour experimental sessions by troubleshooting serial communication failures and refining MySQL event logging and ingestion for 16,000+ behavioral records.",
-        "Built batch processing and LLM-based summarization for 10,000+ event records per study run, persisting results to AWS S3 and delivering them to researchers over WebSockets."
-      ]
-    },
-    {
-      company: "Micron Technology",
-      role: "Associate Software Engineer, Full Stack",
-      period: "Jul 2023 – Jul 2024",
-      location: "Hyderabad, India",
-      bullets: [
-        "Built features for Micron's Yield Management System, including wafer map visualization, real-time defect analysis, and Sigma and IDL metrics, using Angular, TypeScript and ASP.NET Web API.",
-        "Developed C# REST APIs and data filtering for manufacturing defect analysis workflows, contributing to a 25% improvement in defect identification accuracy.",
-        "Cut query latency by 40% and critical API response times by 200 ms by redesigning MongoDB schemas, indexes and retrieval queries.",
-        "Integrated Snowflake analytics and shipped Docker deployments through Azure DevOps with development, test and release teams.",
-        "Received the Best Debutant Award."
-      ]
-    },
-    {
-      company: "Keshav Memorial Institute of Technology",
-      role: "R&D Software Engineering Intern",
-      period: "Nov 2022 – May 2023",
-      location: "Hyderabad, India",
-      bullets: [
-        "Co-developed the Legacy Digitization Engine, engineering an end-to-end computer vision and localization pipeline using Python and OpenCV to automate textual extraction and multilingual translation across 1,500+ scanned engineering schemas.",
-        "Developed an oriented-text localization layer and adaptive contrast filters to isolate non-horizontal scripts, optimizing bounding-box alignment and reducing downstream OCR parsing errors by 28%.",
-        "Architected multi-threaded batch processing components to parallelize heavy pixel matrix transformations, slashing total file execution runtime by 35% while eliminating system memory leaks."
-      ]
-    }
-  ];
-
-  return (
-    <section id="experience" style={{ padding: "80px 60px", background: "var(--cream)" }}>
-      <div style={{ textAlign: "center", marginBottom: "48px" }}>
-        <SectionTitle text="SERVICE RECORD" chapter="CHAPTER 02" />
-        <p className="section-subtitle reveal" style={{ transitionDelay: "0.1s" }}>Professional Experience</p>
-      </div>
-      <div className="timeline" data-timeline>
-        <div className="timeline-spine" aria-hidden="true"><div className="timeline-spine-fill" /></div>
-        {experiences.map((exp, idx) => (
-          <div key={exp.company + exp.role} className={`timeline-item ${idx % 2 ? "right" : "left"}`}>
-          <div className="timeline-node reveal" aria-hidden="true">
-            <span className="timeline-node-year">{exp.period.split(" ")[1]}</span>
-            <span className="timeline-node-tag">{exp.period.includes("Present") ? "NOW" : `EP.${String(experiences.length - idx).padStart(2, "0")}`}</span>
-          </div>
-          <div
-            className={`comic-panel timeline-card ${idx % 2 ? "reveal-right" : "reveal-left"}`}
-            style={{
-              border: "2.5px solid var(--ink)",
-              boxShadow: "var(--panel-shadow)",
-              padding: "24px",
-              background: "var(--panel-bg)"
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "12px", borderBottom: "2px solid var(--ink)", paddingBottom: "8px" }}>
-              <div>
-                <h3 style={{ fontFamily: "'Bangers', cursive", fontSize: "24px", color: "var(--ink)", letterSpacing: "1px" }}>{exp.role.toUpperCase()}</h3>
-                <h4 style={{ fontFamily: "'Permanent Marker', cursive", fontSize: "16px", color: "var(--coral)" }}>{exp.company}</h4>
-              </div>
-              <div style={{ textAlign: "right" }}>
-                <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: "bold", fontSize: "14px", display: "block", color: "var(--text-muted)" }}>{exp.period}</span>
-                <span style={{ fontFamily: "'Nunito', sans-serif", fontSize: "13px", display: "block", color: "var(--teal)", fontWeight: "bold" }}>📍 {exp.location}</span>
-              </div>
-            </div>
-            <ul style={{ paddingLeft: "20px", color: "var(--ink)", fontSize: "14px", lineHeight: "1.6" }}>
-              {exp.bullets.map((bullet, bIdx) => (
-                <li key={bIdx} style={{ marginBottom: "8px" }}>{bullet}</li>
-              ))}
-            </ul>
-          </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-
-function SkillsSection() {
-  return (
-    <section id="skills">
-      <div style={{textAlign:"center"}}>
-        <SectionTitle text="POWER LEVELS" chapter="CHAPTER 03" />
-        <p className="section-subtitle reveal" style={{transitionDelay:"0.1s"}}>Skills &amp; Technologies</p>
-      </div>
-      <div className="skill-categories-grid">
-        {skillCategories.map((cat, ci) => (
-          <div key={cat.title} className="skill-category-panel reveal" style={{transitionDelay:`${0.1+ci*0.1}s`}}>
-            <div className="skill-cat-title">{cat.emoji} {cat.title}</div>
-            <div className="skill-tag-cloud">
-              {cat.tags.map((tag, ti) => (
-                <span key={tag} className="skill-tag" style={{ "--i": ti }}>{tag}</span>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="badge-cloud reveal" style={{transitionDelay:"0.5s",justifyContent:"center"}}>
-        {badges.map((b,i)=>(
-          <span key={b.t} className="badge" style={{background:b.bg,transitionDelay:`${0.4+i*0.05}s`}}>{b.t}</span>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function ProjectCard({ p, i }) {
-  const cardRef = useRef(null);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [flipped, setFlipped] = useState(false);
-
-  const onMouseMove = (e) => {
-    if (!cardRef.current) return;
-    const rect = cardRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ x: x * 10, y: y * -10 });
-  };
-
-  const onMouseLeave = () => setTilt({ x: 0, y: 0 });
-  const flip = (e) => { e.stopPropagation(); setFlipped(f => !f); };
-
-  return (
-    <div
-      ref={cardRef}
-      className="project-card reveal"
-      data-flipped={flipped ? "true" : "false"}
-      style={{
-        transitionDelay: `${(i % 3) * 0.12}s`,
-        transform: `perspective(1000px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg) translateZ(10px)`
-      }}
-      onMouseMove={onMouseMove}
-      onMouseLeave={onMouseLeave}
-    >
-      <div className="project-card-inner">
-        <div className="project-face project-front" inert={flipped}>
-          <div className="project-shine" />
-          <div className="project-top">
-            <span className="project-num">#{p.id}</span>
-            <span className="status-badge" style={{background:p.statusColor}}>{p.status}</span>
-          </div>
-          <div className="project-title">{p.title}</div>
-          <p className="project-desc">{p.description}</p>
-          <div className="project-metric">STAT: {p.metric}</div>
-          <div className="project-tags">{p.tags.map(t=><span key={t} className="project-tag">{t}</span>)}</div>
-          <div className="project-card-actions">
-            <a className="project-link" href={p.link} target="_blank" rel="noreferrer">VIEW ON GITHUB →</a>
-            {p.demo && (
-              <a className="project-link" href={p.demo} target="_blank" rel="noreferrer">LIVE DEMO →</a>
-            )}
-            {p.architecture && (
-              <button className="project-link project-arch-btn" onClick={flip}>FLIP: ARCHITECTURE ↻</button>
-            )}
-          </div>
-        </div>
-        {p.architecture && (
-          <div className="project-face project-back" inert={!flipped}>
-            <div className="project-top">
-              <span className="project-num">#{p.id}</span>
-              <span className="arch-title">⚡ SYSTEM ARCHITECTURE</span>
-            </div>
-            <div className="project-title">{p.title}</div>
-            <pre className="arch-flow">{p.architecture}</pre>
-            <div className="project-card-actions">
-              <button className="project-link project-arch-btn" onClick={flip}>↺ BACK TO FILE</button>
-              <a className="project-link" href={p.link} target="_blank" rel="noreferrer">GITHUB →</a>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* On roomy desktop screens the case files become a pinned, sideways-scrolling reel;
-   elsewhere (or with reduced motion) they stay a normal grid. */
-function ProjectsSection() {
-  const secRef = useRef(null);
-  const trackRef = useRef(null);
-  const [pinned, setPinned] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 1100px) and (min-height: 760px) and (prefers-reduced-motion: no-preference)");
-    const apply = () => setPinned(mq.matches);
-    apply();
-    mq.addEventListener("change", apply);
-    return () => mq.removeEventListener("change", apply);
-  }, []);
-
-  useEffect(() => {
-    const sec = secRef.current, track = trackRef.current;
-    if (!sec || !track) return;
-    if (!pinned) {
-      sec.style.height = "";
-      track.style.transform = "";
-      return;
-    }
-    const measure = () => {
-      const shift = Math.max(0, track.scrollWidth - window.innerWidth);
-      sec.dataset.shift = String(shift);
-      sec.style.height = `${window.innerHeight + shift}px`;
-      window.dispatchEvent(new Event("scroll"));
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(track);
-    window.addEventListener("resize", measure);
-    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
-  }, [pinned]);
-
-  return (
-    <section id="projects" ref={secRef} className={pinned ? "is-pinned" : ""}
-      data-pin={pinned ? "on" : "off"} data-count={projects.length}>
-      <div className={pinned ? "projects-pin" : undefined}>
-        {pinned && <div className="projects-bgword" aria-hidden="true">CASE FILES ★ CASE FILES</div>}
-        <div className="projects-head">
-          <SectionTitle text="CASE FILES" chapter="CHAPTER 04" />
-          <p className="section-subtitle reveal" style={{transitionDelay:"0.1s"}}>Selected Projects</p>
-          {pinned && (
-            <div className="projects-counter" aria-hidden="true">
-              FILE <span className="projects-counter-num" data-counter>01</span> / {String(projects.length).padStart(2, "0")}
-              <span className="projects-hint">KEEP SCROLLING →</span>
-            </div>
-          )}
-        </div>
-        <div ref={trackRef} className={pinned ? "projects-track" : "projects-grid"}>
-          {projects.map((p,i)=>(
-            <ProjectCard key={p.id} p={p} i={i} />
-          ))}
-        </div>
-        {pinned && <div className="projects-rail" aria-hidden="true"><div className="projects-rail-fill" /></div>}
-      </div>
-    </section>
-  );
-}
-
-
-function ContactSection({ formData, setFormData, handleSend }) {
-  return (
-    <section id="contact">
-      <div style={{textAlign:"center"}}>
-        <SectionTitle text="LET'S CONNECT" chapter="CHAPTER 05" />
-        <p className="section-subtitle reveal dots-anim" style={{transitionDelay:"0.1s",color:"var(--teal)"}}>To Be Continued</p>
-      </div>
-      <div className="contact-icons">
-        {[
-          {href:"https://outlook.live.com/mail/0/deeplink/compose?to=kotalashriyaa%40gmail.com",label:"Email",icon:<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg>},
-          {href:"tel:+14048011709",label:"Phone",icon:<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.79 19.79 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72 12.84 12.84 0 00.7 2.81 2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45 12.84 12.84 0 002.81.7A2 2 0 0122 16.92z"/></svg>},
-          {href:"https://www.linkedin.com/in/shriya-kotala-4a2655243/",label:"LinkedIn",icon:<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M16 8a6 6 0 016 6v7h-4v-7a2 2 0 00-2-2 2 2 0 00-2 2v7h-4v-7a6 6 0 016-6zM2 9h4v12H2z"/><circle cx="4" cy="4" r="2"/></svg>},
-          {href:"https://github.com/shriya-1603",label:"GitHub",icon:<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22"/></svg>},
-        ].map(b=>(
-          <a key={b.label} href={b.href} className="contact-icon-btn reveal" aria-label={b.label}
-            style={{color:"var(--cream)",transitionDelay:"0.2s"}}
-            target={b.href.startsWith("http")?"_blank":undefined} rel="noreferrer">
-            {b.icon}
-          </a>
-        ))}
-      </div>
-      <div style={{textAlign:"center",marginTop:20,fontFamily:"'Permanent Marker', cursive",color:"var(--yellow)"}} className="reveal">
-        📍 ATLANTA, GEORGIA
-      </div>
-      <div className="contact-availability reveal" style={{transitionDelay:"0.2s"}}>
-        📍 Currently seeking AI/ML Engineer, AI Engineer, and SWE opportunities
-      </div>
-      <div className="contact-form reveal" style={{transitionDelay:"0.3s"}}>
-        <div className="form-row">
-          <input id="contact-name" className="form-input" placeholder="YOUR NAME" value={formData.name} 
-            onChange={e=>setFormData(f=>({...f,name:e.target.value}))}/>
-          <input id="contact-email" className="form-input" placeholder="YOUR EMAIL" value={formData.email}
-            onChange={e=>setFormData(f=>({...f,email:e.target.value}))}/>
-        </div>
-        <textarea id="contact-message" className="form-textarea" placeholder="TRANSMIT MESSAGE..."
-          value={formData.msg} onChange={e=>setFormData(f=>({...f,msg:e.target.value}))}/>
-        <button id="contact-send" className="btn-send" onClick={handleSend}>SEND IT →</button>
-      </div>
-      <p className="footer-text">Made with ☕ &amp; comics © 2025 Shriya Kotala</p>
-    </section>
-  );
-}
-
 function ComicBurst({ x, y, text, type }) {
   const rotation = Math.random() * 30 - 15;
   return (
@@ -1918,9 +1295,9 @@ function CurtainIntro({ theme }) {
   if (!shouldRender) return null;
 
   const isDark = theme === "dark";
-  const curtainBg = isDark ? 'var(--teal)' : '#a00';
-  const curtainBorder = isDark ? 'rgba(0,0,0,0.2)' : '#800';
-  const logoColor = isDark ? 'var(--ink)' : 'var(--yellow)';
+  const curtainBg = isDark ? '#f0ece2' : '#111';
+  const curtainBorder = isDark ? '#c9c4b8' : '#000';
+  const logoColor = isDark ? '#111' : '#f5f1e6';
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 200000, display: 'flex', overflow: 'hidden' }}>
@@ -1949,7 +1326,7 @@ function CurtainIntro({ theme }) {
 export default function Portfolio() {
   const [theme, setTheme] = useState("light");
   const [curtainKey, setCurtainKey] = useState(0);
-  const [activeSection, setActiveSection] = useState("hero");
+  const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("sk-portfolio-theme");
@@ -1965,22 +1342,20 @@ export default function Portfolio() {
     setTheme(prev => prev === "dark" ? "light" : "dark");
     setCurtainKey(prev => prev + 1);
   };
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [isTransitioning, setIsTransitioning] = useState(false);
-  const [expression, setExpression] = useState("wave");
   const [formData, setFormData] = useState({name:"",email:"",msg:""});
   const [bursts, setBursts] = useState([]);
-
   const burstIdRef = useRef(0);
 
-  useScrollFx();
+  const requestOpen = useCallback((id) => setOpenId(id), []);
+  const requestClose = useCallback(() => setOpenId(null), []);
 
   const getContextText = useCallback((section) => {
     const table = {
-      hero: ["SYSTEM ONLINE", "READY!", "WELCOME!"],
-      projects: ["ACCESS GRANTED", "CASE OPENED", "MISSION START", "LOADING..."],
-      skills: ["XP +100", "LEVEL UP", "SKILL++", "POWER BOOST"],
-      contact: ["TRANSMITTING...", "SIGNAL SENT", "CONNECTED", "READY"],
+      about: ["WELCOME!", "HELLO!", "READY!"],
+      experience: ["MISSION START", "LEVEL UP", "ON DUTY"],
+      projects: ["ACCESS GRANTED", "CASE OPENED", "LOADING..."],
+      skills: ["XP +100", "SKILL++", "POWER BOOST"],
+      contact: ["TRANSMITTING...", "SIGNAL SENT", "CONNECTED"],
       general: ["BAM!", "POW!", "CLICK!", "ZAP!", "BOOM!", "WHOOSH!"]
     };
     const list = table[section] || table.general;
@@ -1990,24 +1365,14 @@ export default function Portfolio() {
 
   const addBurst = useCallback((x, y) => {
     if (bursts.length >= 2) return;
-    const text = getContextText(activeSection);
+    const text = getContextText(openId);
     const id = ++burstIdRef.current;
     const type = Math.random() > 0.5 ? 'star' : 'sticker';
     setBursts(prev => [...prev, { id, x, y, text, type }]);
     setTimeout(() => {
       setBursts(prev => prev.filter(b => b.id !== id));
     }, 700);
-  }, [bursts.length, activeSection, getContextText]);
-
-  useEffect(() => {
-    const prevSection = activeSection;
-    return () => {
-      if (prevSection !== activeSection) {
-        setIsTransitioning(true);
-        setTimeout(() => setIsTransitioning(false), 800);
-      }
-    };
-  }, [activeSection]);
+  }, [bursts.length, openId, getContextText]);
 
   // Comic bursts on click (cursor + eye tracking live in CursorLayer / TrackedCharacter)
   useEffect(() => {
@@ -2016,49 +1381,6 @@ export default function Portfolio() {
     return () => window.removeEventListener("mousedown", onDown);
   }, [addBurst]);
 
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 50);
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  // Section observer
-  useEffect(()=>{
-    const sections = ["hero","about","experience","skills","projects","contact"];
-    const obs = new IntersectionObserver(entries=>{
-      entries.forEach(e=>{
-        if(e.isIntersecting){
-          setActiveSection(e.target.id);
-          setExpression(sectionExpressions[e.target.id]||"wave");
-        }
-      });
-    },{rootMargin:"-45% 0px -45% 0px", threshold:0});
-    sections.forEach(id=>{ const el=document.getElementById(id); if(el) obs.observe(el); });
-    return ()=>obs.disconnect();
-  },[]);
-
-  // Reveal observer
-  useEffect(()=>{
-    const obs = new IntersectionObserver(entries=>{
-      entries.forEach(e=>{
-        if(!e.isIntersecting) return;
-        // Start the ink-wipe animation in step with the element's staggered transition delay
-        const delay = getComputedStyle(e.target).transitionDelay.split(",")[0];
-        if (delay && delay !== "0s") e.target.style.animationDelay = delay;
-        e.target.classList.add("visible");
-        obs.unobserve(e.target);
-      });
-    },{threshold:0.15});
-    document.querySelectorAll(".reveal,.reveal-left,.reveal-right,.section-title").forEach(el=>obs.observe(el));
-    return ()=>obs.disconnect();
-  },[]);
-
-  const scrollToSection = useCallback(id=>{
-    setIsTransitioning(true);
-    document.getElementById(id)?.scrollIntoView({behavior:"smooth"});
-    setTimeout(() => setIsTransitioning(false), 800);
-  }, []);
-
   const handleSend = useCallback(()=>{
     if(!formData.name||!formData.email) {
       alert("Please enter your name and email so I can get back to you! 🦇");
@@ -2066,31 +1388,38 @@ export default function Portfolio() {
     }
     const subject = encodeURIComponent(`Portfolio Contact: Message from ${formData.name}`);
     const body = encodeURIComponent(`You have received a new message from your portfolio!\n\nName: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.msg}`);
-    
+
     // Outlook strips params on login redirect, so we use Gmail's web compose for reliable parameter preservation
     const composeUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=kotalashriyaa@gmail.com&su=${subject}&body=${body}`;
     window.open(composeUrl, '_blank');
-    
+
     setFormData({name:"",email:"",msg:""});
   },[formData]);
 
-  const navLinks = ["home","about","experience","skills","projects","contact"];
+  // Navbar: HOME puts the book back on the shelf, the rest open their volume.
+  const navLinks = [
+    { label: "home", id: null },
+    { label: "about", id: "about" },
+    { label: "experience", id: "experience" },
+    { label: "skills", id: "skills" },
+    { label: "projects", id: "projects" },
+    { label: "contact", id: "contact" },
+  ];
+  const expression = VOLUMES.find(v => v.id === openId)?.expression ?? "wave";
 
   return (
     <>
-      <style>{STYLES + MOTION_STYLES}</style>
+      <style>{STYLES + MOTION_STYLES + MANGA_STYLES + LIBRARY_STYLES}</style>
       <CurtainIntro key={curtainKey} theme={theme} />
       <CursorLayer />
-      {/* Navbar */}
-      <nav className={`navbar${isScrolled?" scrolled":""}`}>
-        <a className="navbar-logo" href="#hero" onClick={e=>{e.preventDefault();scrollToSection("hero");}}></a>
+      <nav className="navbar">
         <div className="navbar-links">
           {navLinks.map(link=>(
-            <a key={link} href={`#${link==="home"?"hero":link}`}
-              id={`nav-${link}`}
-              className={`nav-link${activeSection===(link==="home"?"hero":link)?" active":""}`}
-              onClick={e=>{e.preventDefault();scrollToSection(link==="home"?"hero":link);}}>
-              {link.toUpperCase()}
+            <a key={link.label} href={`#${link.id ?? "library"}`}
+              id={`nav-${link.label}`}
+              className={`nav-link${openId===link.id?" active":""}`}
+              onClick={e=>{ e.preventDefault(); link.id ? requestOpen(link.id) : requestClose(); }}>
+              {link.label.toUpperCase()}
             </a>
           ))}
           <button className="theme-toggle" onClick={toggleTheme} aria-label="Toggle Theme">
@@ -2115,45 +1444,19 @@ export default function Portfolio() {
             </div>
           </button>
         </div>
-        <div className="page-progress" aria-hidden="true"><div className="page-progress-fill" /></div>
       </nav>
-      <ChapterHud section={activeSection} />
-      {/* Character */}
       <TrackedCharacter expression={expression}/>
-      {/* Sections, read like chapters of a comic with narrator bands between them */}
-      <HeroSection scrollToSection={scrollToSection}/>
-      <CaptionBand caption="OUR STORY BEGINS…" word="ORIGIN STORY" />
-      <AboutSection/>
-      <CaptionBand caption="MEANWHILE, ON THE JOB…" word="SERVICE RECORD" />
-      <ExperienceSection/>
-      <CaptionBand caption="AFTER YEARS OF TRAINING…" word="POWER LEVELS" />
-      <SkillsSection/>
-      <CaptionBand caption="AND THEN SHE STARTED BUILDING…" word="CASE FILES" />
-      <ProjectsSection/>
-      <CaptionBand caption="TO BE CONTINUED… WITH YOU?" word="LET'S CONNECT" />
-      <ContactSection formData={formData} setFormData={setFormData} handleSend={handleSend}/>
-      
-      {/* Immersive Overlay Systems */}
+      <Library
+        openId={openId}
+        requestOpen={requestOpen}
+        requestClose={requestClose}
+        formData={formData}
+        setFormData={setFormData}
+        handleSend={handleSend}
+      />
       {bursts.map(b => (
         <ComicBurst key={b.id} {...b} />
       ))}
-      
-      {/* Section Transition Impact Frame */}
-      {isTransitioning && (
-        <>
-          <div style={{
-            position: 'fixed', inset: '-10% -20%', zIndex: 100000,
-            background: 'var(--ink)', pointerEvents: 'none',
-            animation: 'ink-wipe-diagonal 0.8s cubic-bezier(0.77, 0, 0.175, 1) forwards'
-          }} />
-          <div className="transition-word">
-            {activeSection === "projects" ? "MISSION" : 
-             activeSection === "about" ? "ORIGIN" : 
-             activeSection === "experience" ? "HISTORY" :
-             activeSection === "skills" ? "POWER" : "WHOOSH!"}
-          </div>
-        </>
-      )}
     </>
   );
 }
