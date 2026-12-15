@@ -1,5 +1,17 @@
 "use client";
 import { useState, useRef, useEffect, useCallback } from "react";
+import dynamic from 'next/dynamic';
+
+const Avatar3D = dynamic(() => import('../components/Avatar3D'), { ssr: false });
+const Portrait3D = dynamic(() => import('../components/Portrait3D'), {
+  ssr: false,
+  loading: () => (
+    <div className="hero-portrait portrait-3d visible">
+      <img src="/portrait3d/f001.jpg?v=1" alt="Shriya Kotala" className="portrait-3d-fallback" />
+    </div>
+  ),
+});
+
 
 const STYLES = `
 @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;800&family=Permanent+Marker&display=swap');
@@ -163,23 +175,64 @@ body {
   box-shadow: 6px 6px 0px white;
 }
 .hero-actions { display: flex; gap: 20px; }
-.hero-portrait {
-  position: absolute; left: 50%; top: 33%;
-  transform: translate(-50%, -50%) rotate(2deg);
-  width: 400px; height: 400px;
-  border: 6px solid var(--ink);
-  border-radius: 255px 15px 225px 15px/15px 225px 15px 255px;
-  box-shadow: 15px 15px 0 var(--yellow);
-  z-index: 5; transition: all 0.4s var(--cb-pop);
-  overflow: hidden;
+
+/* INTERACTIVE CHARACTER PORTRAIT */
+.hero-portrait, .scrubber-portrait {
+  position: absolute; right: 3%; top: 50%;
+  transform: translateY(-50%);
+  width: 560px; height: 680px;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 1 !important;
+  visibility: visible !important;
 }
-.hero-portrait:hover {
-  transform: translate(-50%, -50%) rotate(-1deg) scale(1.04);
-  box-shadow: 20px 20px 0 var(--coral);
-  outline-color: var(--coral);
+.hero-portrait canvas, .scrubber-portrait canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
 }
-.hero-portrait img { 
-  width: 100%; height: 100%; object-fit: cover; 
+/* Glassmorphic interaction hint pill */
+.hero-portrait-hint {
+  position: absolute; bottom: 20px; left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Nunito', sans-serif; font-weight: 700; font-size: 13px;
+  letter-spacing: 1.2px; text-transform: uppercase;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 8px 18px; border-radius: 30px;
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  white-space: nowrap; pointer-events: none;
+  animation: bob 3s ease-in-out infinite;
+  z-index: 10;
+  display: flex; align-items: center; gap: 8px;
+}
+[data-theme="dark"] .hero-portrait-hint {
+  background: rgba(20, 20, 20, 0.85);
+  color: #fff; border-color: #fff;
+  box-shadow: 4px 4px 0 #fff;
+}
+.hint-pulse-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--coral);
+  box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.7);
+  animation: hint-pulse 1.8s infinite;
+}
+@keyframes hint-pulse {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(255, 107, 107, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 107, 107, 0); }
+}
+@media(max-width: 1050px) {
+  .hero-portrait {
+    position: relative; right: auto; top: auto;
+    transform: none; margin: 15px auto 0;
+    width: 340px; height: 420px;
+  }
+  #hero { align-items: center; text-align: center; }
+  .hero-content { max-width: 100%; }
 }
 .hero-symbols {
   position: absolute; inset: 0; pointer-events: none; z-index: 2;
@@ -856,6 +909,99 @@ body {
   margin: 28px auto 0; padding: 14px 28px; max-width: 600px;
   border: 2px dashed var(--teal); border-radius: 8px;
 }
+
+/* CHARACTER SCRUBBER PORTRAIT */
+.scrubber-portrait {
+  position: absolute; right: 3%; top: 50%;
+  transform: translateY(-50%);
+  width: 560px; height: 680px;
+  z-index: 5;
+  pointer-events: none;
+}
+.scrubber-canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  /* prevent any layout shift while frames load */
+  background: transparent;
+}
+@media(max-width: 1050px) {
+  .scrubber-portrait {
+    position: relative; right: auto; top: auto;
+    transform: none; margin: 15px auto 0;
+    width: 340px; height: 420px;
+  }
+}
+
+/* 3D PORTRAIT (WebGL, depth-displaced gaze frames) */
+.hero-portrait.portrait-3d {
+  width: 660px; height: 540px;
+  right: 1%;
+}
+.portrait-3d-stage { position: absolute; inset: 0; }
+.portrait-3d-canvas {
+  display: block;
+  filter: drop-shadow(10px 12px 0 rgba(26, 26, 46, 0.16));
+}
+[data-theme="dark"] .portrait-3d-canvas {
+  filter: drop-shadow(10px 12px 0 rgba(255, 255, 255, 0.10));
+}
+.portrait-3d-fallback {
+  position: absolute; left: 6%; top: 4%;
+  width: 88%; height: auto;
+  -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 60% 70% at 50% 45%, #000 55%, transparent 100%);
+}
+@media(max-width: 1050px) {
+  .hero-portrait.portrait-3d { width: min(420px, 92vw); height: min(345px, 76vw); right: auto; }
+}
+
+/* CURSOR-INTERACTIVE PORTRAIT (flat fallback when WebGL is unavailable) */
+.cursor-portrait-frame {
+  position: absolute; inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+  -webkit-mask-image: radial-gradient(ellipse 72% 78% at 50% 44%, #000 62%, transparent 100%);
+  mask-image: radial-gradient(ellipse 72% 78% at 50% 44%, #000 62%, transparent 100%);
+}
+.cursor-portrait-canvas, .cursor-portrait-fallback {
+  position: absolute; inset: 0;
+  display: block;
+  width: 100% !important; height: 100% !important;
+  object-fit: cover;
+  transition: opacity 0.2s ease;
+}
+
+/* RECORDING MODE: large visible cursor dot */
+.record-cursor-dot {
+  position: fixed;
+  top: 0; left: 0;
+  width: 36px; height: 36px;
+  border-radius: 50%;
+  background: #ff3333;
+  border: 3px solid #fff;
+  box-shadow: 0 0 12px rgba(255,50,50,0.7), 0 0 24px rgba(255,50,50,0.4);
+  pointer-events: none;
+  z-index: 99999;
+  /* The inline transform from JS positions it; subtract half the size to center it on the point */
+  /* We append a -50%,-50% offset via the CSS property so JS only needs to supply the position */
+}
+
+/* REC badge */
+.record-badge {
+  position: fixed;
+  top: 16px; left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Bangers', cursive;
+  font-size: 20px; letter-spacing: 2px;
+  color: #fff;
+  background: #cc0000;
+  padding: 6px 20px; border-radius: 4px;
+  border: 2px solid #fff;
+  box-shadow: 4px 4px 0 rgba(0,0,0,0.3);
+  z-index: 99998;
+  animation: hint-pulse 1s infinite;
+}
 `;
 
 const skillCategories = [
@@ -883,22 +1029,22 @@ const skillCategories = [
 
 const projects = [
   {
-    id: "01", title: "RepoMind: Autonomous Engineering Intelligence Platform",
-    tags: ["TypeScript", "React", "React Flow", "Neo4j", "AST Parsing"],
-    description: "Architected a graph-based software intelligence platform capable of processing 1,000+ AST-parsed entities and 3,000+ dependency relationships. Implemented a custom TypeScript edge projection engine and interactive layout pipeline (useExplorerLayout), boosting UI rendering performance by 98%+ with sub-second rendering latency.",
-    metric: "98%+ Rendering Speedup", status: "PRODUCTION", statusColor: "var(--teal)",
+    id: "01", title: "RepoMind: AI-Powered Codebase Intelligence Platform",
+    tags: ["Python", "FastAPI", "React", "Neo4j", "RAG"],
+    description: "A full-stack platform that turns GitHub repositories into queryable dependency and call graphs for code search, change impact analysis, architecture views and Claude-powered onboarding with file-level citations. A hybrid retrieval engine combining BM25F, Qwen3 embeddings, reciprocal rank fusion and graph-based query routing raised top-3 file retrieval accuracy from 78.3% to 98.3% on 60 held-out questions at 38 ms p95 latency.",
+    metric: "98.3% Top-3 Retrieval @ 38ms p95", status: "PRODUCTION", statusColor: "var(--teal)",
     link: "https://github.com/shriya-1603/RepoMind",
-    architecture: `Source Code → AST Parser → Entity Extraction (1,000+ nodes, 3,000+ edges)
+    architecture: `GitHub Repo → AST Parsing → Dependency & Call Graphs (Neo4j)
                                          ↓
-    TypeScript Edge Projection Engine → Neo4j Graph DB
+    Hybrid Retrieval: BM25F + Qwen3 Embeddings → Reciprocal Rank Fusion
                                          ↓
-    React Flow UI (useExplorerLayout) with Incremental Rendering`
+    Graph-based Query Routing → Claude Answers with File-level Citations`
   },
   {
-    id: "02", title: "RAG Document Q&A: REST API with Third-Party LLM Integration",
+    id: "02", title: "RAG Document Q&A: Fully Local Question Answering",
     tags: ["Python", "LangChain", "FAISS", "Ollama", "Llama 3"],
-    description: "Engineered a configurable ingestion and retrieval pipeline using LangChain and FAISS with 1,000-token chunks, 200-token overlap, and top-k = 4 retrieval, achieving sub-2ms vector lookup latency on in-memory indices. Benchmarked cloud versus local generation backends (1.2–2.5s vs. 3.5–7.5s latency) and validated swappable 768-dim and 3072-dim embedding models to balance retrieval accuracy against memory footprint.",
-    metric: "Sub-2ms Retrieval", status: "PRODUCTION", statusColor: "var(--teal)",
+    description: "A fully local question-answering system over PDF, DOCX and TXT files using LangChain, FAISS and Llama 3 via Ollama. The vector index persists so files are embedded once, and every answer links to the passages it retrieved.",
+    metric: "Cited Answers, 100% Local", status: "PRODUCTION", statusColor: "var(--teal)",
     link: "https://github.com/shriya-1603/rag-qa-system",
     demo: "https://rag-app-system.streamlit.app/",
     architecture: `Upload (PDF/DOCX/TXT) → Asynchronous Ingestion & Parsing
@@ -909,27 +1055,27 @@ const projects = [
   },
   {
     id: "03", title: "Uncertainty-Aware MRI-to-CT Synthesis (MS Capstone)",
-    tags: ["PyTorch", "CBAM U-Net", "Deep Ensembles", "MC Dropout"],
-    description: "Architected a multi-architecture U-Net pipeline using PyTorch to synthesize physically grounded synthetic CT scans from brain MRI volumes. Integrated a CBAM module to optimize feature re-weighting at bone-tissue interfaces (51.4 HU MAE) and engineered a voxel-wise uncertainty quantification engine via Deep Ensembles and MC Dropout.",
-    metric: "51.4 HU MAE", status: "RESEARCH", statusColor: "var(--coral)",
+    tags: ["PyTorch", "CBAM U-Net", "Deep Ensembles", "MC Dropout", "CUDA"],
+    description: "Trained and compared 4 U-Net variants on SynthRAD2023 with 3-fold cross-validation; the CBAM attention U-Net reached 51.4 HU MAE, 28.08 dB PSNR and 0.8656 SSIM. Monte Carlo Dropout and a 5-model deep ensemble produce voxel-level uncertainty maps that correlate with observed error (Spearman ρ = 0.79, p < 0.0001).",
+    metric: "51.4 HU MAE · 0.8656 SSIM", status: "RESEARCH", statusColor: "var(--coral)",
     link: "https://github.com/shriya-1603/uncertainty-aware-mri-ct-synthesis",
-    architecture: `Brain MRI Input → CBAM U-Net Pipeline → Synthetic CT Scan
+    architecture: `Brain MRI (SynthRAD2023) → 4 U-Net Variants (3-fold CV) → Synthetic CT
                                       ↓
-    Voxel-wise Uncertainty Quantification (Deep Ensembles + MC Dropout)
+    Voxel-wise Uncertainty (5-model Deep Ensemble + MC Dropout)
                                       ↓
-    Predicted Variance Maps vs Actual Voxel Error (ρ=0.7886 Correlation)`
+    Uncertainty Maps vs Observed Error (Spearman ρ = 0.79, p < 0.0001)`
   },
   {
-    id: "04", title: "Real-Time Computer Vision Platform: Distributed Backend Service",
-    tags: ["Flask", "React", "OpenCV", "Docker", "CI/CD"],
-    description: "Architected a modular full-stack web platform using Flask and OpenCV to consolidate multiple computer vision pipelines. Utilized UUID-based session isolation to handle concurrent environments safely, and engineered low-latency live-streaming feeds and manual Wiener deconvolution algorithms from scratch.",
-    metric: "Low-latency MJPEG", status: "COMPLETE", statusColor: "var(--teal)",
-    link: "https://github.com/shriya-1603/CV_consolidated",
-    architecture: `Client (React UI) → REST API Gateway (Flask Backend)
+    id: "04", title: "CV Platform: Real-Time Computer Vision Web App",
+    tags: ["Flask", "React", "OpenCV", "MediaPipe", "Docker"],
+    description: "Eight real-time CV modules (face login, camera calibration, ArUco segmentation, MediaPipe pose and hand tracking) in a 2,300+ line Flask and React app with session-isolated REST APIs, MJPEG streaming and a single Docker deployment with CI/CD.",
+    metric: "8 Real-Time CV Modules", status: "COMPLETE", statusColor: "var(--teal)",
+    link: "https://github.com/shriya-1603/cv-platform",
+    architecture: `Client (React UI) → Session-isolated REST APIs (Flask)
                                          ↓
-    UUID Session Isolation → Concurrent Runtime Environments
+    8 CV Modules: Face Login · Calibration · ArUco · Pose & Hand Tracking
                                          ↓
-    OpenCV Image Pipelines (Live MJPEG Streams & Wiener Deconvolution)`
+    Live MJPEG Streams → Single Docker Deployment with CI/CD`
   },
   {
     id: "05", title: "The Embedding Gazette: Interactive NLP News Explorer",
@@ -945,6 +1091,18 @@ const projects = [
     Classifier Suite (Naive Bayes / Logistic Regression / BERT Sequence Classification)
                                          ↓
     Visualisations (Plotly t-SNE) & Streamlit Newspaper Front-end`
+  },
+  {
+    id: "06", title: "Padel Analytics: Sports Video Analytics Pipeline",
+    tags: ["PyTorch", "YOLOv8", "OpenCV", "TrackNet", "Computer Vision"],
+    description: "Turns raw match video into player heatmaps, ball trajectories and shot labels by chaining YOLOv8 and Faster R-CNN detection, TrackNet ball tracking, homography court mapping and ResNet-50 pose estimation.",
+    metric: "Shot-by-Shot Match Breakdown", status: "COMPLETE", statusColor: "var(--teal)",
+    link: "https://github.com/shriya-1603/Padel_Analytics",
+    architecture: `Raw Match Video → Player Detection (YOLOv8 + Faster R-CNN)
+                                         ↓
+    Ball Tracking (TrackNet) + Homography Court Mapping
+                                         ↓
+    Pose Estimation (ResNet-50) → Heatmaps, Trajectories & Shot Labels`
   }
 ];
 
@@ -1253,7 +1411,30 @@ function Character({ expression, eyeOffset }) {
   );
 }
 
+function InteractiveCharacter({ recordingMode }) {
+  const [hasInteracted, setHasInteracted] = useState(false);
+
+  useEffect(() => {
+    if (recordingMode) return;
+    const onMove = () => { if (!hasInteracted) setHasInteracted(true); };
+    window.addEventListener('mousemove', onMove, { once: true, passive: true });
+    return () => window.removeEventListener('mousemove', onMove);
+  }, [hasInteracted, recordingMode]);
+
+  return (
+    <Portrait3D recordingMode={recordingMode} />
+  );
+}
+
 function HeroSection({ scrollToSection }) {
+  const [recordingMode, setRecordingMode] = useState(false);
+
+  useEffect(() => {
+    // Detect ?record=linkedin in the URL — checked only once on mount
+    const params = new URLSearchParams(window.location.search);
+    setRecordingMode(params.get('record') === 'linkedin');
+  }, []);
+
   return (
     <section id="hero">
       <div className="speed-line" style={{top: '20%', left: '-10%', animationDelay: '0s'}}></div>
@@ -1283,9 +1464,7 @@ function HeroSection({ scrollToSection }) {
           <button className="btn btn-outline" onClick={()=>scrollToSection("contact")}>SIGNAL ME</button>
         </div>
       </div>
-      <div className="hero-portrait reveal" style={{transitionDelay:"0.7s"}}>
-        <img src="/headshot.jpg" alt="Shriya Kotala Portrait" />
-      </div>
+      <InteractiveCharacter recordingMode={recordingMode} />
     </section>
   );
 }
@@ -1355,14 +1534,25 @@ function AboutSection() {
 function ExperienceSection() {
   const experiences = [
     {
+      company: "HESTIA Lab, Georgia State University",
+      role: "Volunteer Researcher, Machine Learning",
+      period: "Oct 2026 – Present",
+      location: "Atlanta, GA (Remote)",
+      bullets: [
+        "Researching zero-shot vision-language model reasoning for driver takeover classification on the BATON dataset, with a human-in-the-loop evaluation framework combining visual context, driver behavior and vehicle telemetry.",
+        "Built a modular Python pipeline for takeover detection, temporal consistency checks and lossless FFmpeg extraction of 15-second event windows with matching vehicle sensor data.",
+        "Validated the pipeline with 48 automated tests on synthetic driving data covering event detection, frame-level accuracy, synchronization and data integrity."
+      ]
+    },
+    {
       company: "Georgia State University",
       role: "Graduate Research Assistant, Software Engineering",
       period: "Jan 2025 – May 2026",
       location: "Atlanta, GA",
       bullets: [
-        "Architected Project TensorStream, a centralized, event-driven data platform adopted across 6+ faculty research teams to streamline deep learning workflows and cut manual data processing efforts by 40%.",
-        "Engineered the core ingestion and serialization layers using Python, PostgreSQL, and DynamoDB, automating the structural validation and tensor normalization of 50,000+ multimodal records to feed downstream neural networks.",
-        "Developed a decoupled, asynchronous batch-processing framework using multi-threaded workers, reducing upstream data preparation latency by 35% and entirely eliminating GPU starvation during parallel model training cycles."
+        "Cut manual data review time by 60% across 8 research studies by co-developing a Flask and WebSocket analytics platform that visualizes behavioral experiment data in real time at under 50 ms latency.",
+        "Improved the reliability of 8-hour experimental sessions by troubleshooting serial communication failures and refining MySQL event logging and ingestion for 16,000+ behavioral records.",
+        "Built batch processing and LLM-based summarization for 10,000+ event records per study run, persisting results to AWS S3 and delivering them to researchers over WebSockets."
       ]
     },
     {
@@ -1371,9 +1561,11 @@ function ExperienceSection() {
       period: "Jul 2023 – Jul 2024",
       location: "Hyderabad, India",
       bullets: [
-        "Engineered core backend REST APIs using ASP.NET Web API and C#, architecting an automated, real-time defect analysis system that boosted factory floor anomaly identification accuracy by 25%.",
-        "Optimized enterprise database performance by restructuring MongoDB schemas and indexing strategies, slashing query execution latency by 40% and dropping critical API response times by 200ms.",
-        "Integrated high-throughput Snowflake analytics pipelines and orchestrated Docker-based microservice deployments via Azure DevOps, earning the Best Debutant Award."
+        "Built features for Micron's Yield Management System, including wafer map visualization, real-time defect analysis, and Sigma and IDL metrics, using Angular, TypeScript and ASP.NET Web API.",
+        "Developed C# REST APIs and data filtering for manufacturing defect analysis workflows, contributing to a 25% improvement in defect identification accuracy.",
+        "Cut query latency by 40% and critical API response times by 200 ms by redesigning MongoDB schemas, indexes and retrieval queries.",
+        "Integrated Snowflake analytics and shipped Docker deployments through Azure DevOps with development, test and release teams.",
+        "Received the Best Debutant Award."
       ]
     },
     {
@@ -1398,7 +1590,7 @@ function ExperienceSection() {
       <div style={{ display: "flex", flexDirection: "column", gap: "30px", maxWidth: "900px", margin: "0 auto" }}>
         {experiences.map((exp, idx) => (
           <div 
-            key={exp.company} 
+            key={exp.company + exp.role}
             className="comic-panel reveal" 
             style={{ 
               transitionDelay: `${0.1 + idx * 0.1}s`,
