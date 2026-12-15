@@ -1,5 +1,6 @@
 "use client";
-import { useState, useRef, useEffect, useCallback } from "react";
+import { Fragment, useState, useRef, useEffect, useCallback } from "react";
+import { MOTION_STYLES } from "./motion-styles";
 
 const STYLES = `
 @import url('https://fonts.googleapis.com/css2?family=Bangers&family=Nunito:wght@400;700;800&family=Permanent+Marker&display=swap');
@@ -203,21 +204,27 @@ body {
 }
 
 /* SCROLL REVEAL */
+/* Panels are "inked in": a wipe plus a small settle, like a page being drawn.
+   The wipe is an animation that starts on .visible (a clip-path in the hidden
+   state would stop IntersectionObserver from ever seeing the element). */
 .reveal {
-  opacity: 0; transform: translateY(40px);
-  transition: opacity 0.7s ease, transform 0.7s ease;
+  opacity: 0; transform: translateY(36px) rotate(-1.2deg) scale(0.97);
+  transition: opacity 0.5s ease, transform 0.8s var(--cb-pop);
 }
-.reveal.visible { opacity: 1; transform: translateY(0); }
+.reveal.visible { opacity: 1; transform: translateY(0); animation: ink-in-down 0.75s cubic-bezier(0.77,0,0.175,1) backwards; }
 .reveal-left {
-  opacity: 0; transform: translateX(-60px);
-  transition: opacity 0.7s ease, transform 0.7s ease;
+  opacity: 0; transform: translateX(-60px) rotate(-1deg);
+  transition: opacity 0.5s ease, transform 0.8s var(--cb-pop);
 }
-.reveal-left.visible { opacity: 1; transform: translateX(0); }
+.reveal-left.visible { opacity: 1; transform: translateX(0); animation: ink-in-left 0.8s cubic-bezier(0.77,0,0.175,1) backwards; }
 .reveal-right {
-  opacity: 0; transform: translateX(60px);
-  transition: opacity 0.7s ease, transform 0.7s ease;
+  opacity: 0; transform: translateX(60px) rotate(1deg);
+  transition: opacity 0.5s ease, transform 0.8s var(--cb-pop);
 }
-.reveal-right.visible { opacity: 1; transform: translateX(0); }
+.reveal-right.visible { opacity: 1; transform: translateX(0); animation: ink-in-right 0.8s cubic-bezier(0.77,0,0.175,1) backwards; }
+@keyframes ink-in-down { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(-40px); } }
+@keyframes ink-in-left { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(-40px); } }
+@keyframes ink-in-right { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(-40px); } }
 
 /* SECTIONS */
 .section-title {
@@ -980,6 +987,218 @@ const badges = [
 ];
 
 function lerp(a, b, t) { return a + (b - a) * t; }
+function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+/* Splits text into per-letter spans (indexed via --i) so CSS can stagger them. */
+function SplitText({ text, start = 0 }) {
+  let i = start;
+  const words = text.split(" ");
+  return (
+    <span aria-hidden="true">
+      {words.map((w, wi) => (
+        <Fragment key={wi}>
+          <span className="split-word">
+            {[...w].map((ch) => {
+              const k = i++;
+              return (
+                <span key={k} className="split-char" style={{ "--i": k }}>
+                  <span className="split-inner">{ch}</span>
+                </span>
+              );
+            })}
+          </span>
+          {wi < words.length - 1 ? " " : ""}
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+function SectionTitle({ text, chapter }) {
+  return (
+    <h2 className="section-title" data-chapter={chapter} aria-label={text}>
+      <SplitText text={text} />
+    </h2>
+  );
+}
+
+/* Narrator band between chapters: a caption box over two scroll-driven marquees. */
+function CaptionBand({ caption, word }) {
+  const row = Array.from({ length: 8 }, (_, k) => <span key={k}>{word} ★</span>);
+  return (
+    <div className="caption-band" data-band aria-hidden="true">
+      <div className="caption-marquee">{row}</div>
+      <div className="caption-marquee rev">{row}</div>
+      <div className="caption-box reveal">{caption}</div>
+    </div>
+  );
+}
+
+const chapters = {
+  about: { num: "CH.01", title: "MISSION PROFILE" },
+  experience: { num: "CH.02", title: "SERVICE RECORD" },
+  skills: { num: "CH.03", title: "POWER LEVELS" },
+  projects: { num: "CH.04", title: "CASE FILES" },
+  contact: { num: "CH.05", title: "LET'S CONNECT" },
+};
+
+function ChapterHud({ section }) {
+  const ch = chapters[section];
+  return (
+    <div className={`chapter-hud${ch ? "" : " is-hidden"}`} aria-hidden="true">
+      <div className="chapter-hud-num">{ch ? ch.num : "CH.00"}</div>
+      <div className="chapter-hud-title" key={section}>{ch ? ch.title : "COVER"}</div>
+    </div>
+  );
+}
+
+/* Custom cursor + trail, kept in their own component so moving the mouse
+   doesn't re-render the whole page. The dot is positioned via direct DOM writes. */
+function CursorLayer() {
+  const dotRef = useRef(null);
+  const [trail, setTrail] = useState([]);
+
+  useEffect(() => {
+    const target = { x: -100, y: -100 };
+    const cur = { x: -100, y: -100 };
+    const last = { x: 0, y: 0 };
+    let id = 0, raf = 0, trailLive = false;
+    const hoverSel = "button, a, .project-card, .contact-icon-btn, .nav-link, .btn-send, .project-tag, .badge";
+
+    const onMove = (e) => {
+      target.x = e.clientX; target.y = e.clientY;
+      if (Math.hypot(e.clientX - last.x, e.clientY - last.y) > 25) {
+        const p = {
+          id: ++id, x: e.clientX, y: e.clientY,
+          opacity: 0.6, size: Math.random() * 6 + 2,
+          color: Math.random() > 0.5 ? "var(--yellow)" : "var(--coral)",
+          type: Math.random() > 0.7 ? "star" : "dot",
+          angle: Math.random() * 360,
+        };
+        setTrail((prev) => [...prev.slice(-15), p]);
+        trailLive = true;
+        last.x = e.clientX; last.y = e.clientY;
+      }
+      const hovered = !!(e.target instanceof Element && e.target.closest(hoverSel));
+      dotRef.current?.classList.toggle("hovered", hovered);
+    };
+
+    const loop = () => {
+      cur.x = lerp(cur.x, target.x, 0.15);
+      cur.y = lerp(cur.y, target.y, 0.15);
+      if (dotRef.current) dotRef.current.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0) translate(-50%, -50%)`;
+      if (trailLive) {
+        setTrail((prev) => {
+          const next = prev.map((p) => ({ ...p, opacity: p.opacity - 0.02 })).filter((p) => p.opacity > 0);
+          if (!next.length) trailLive = false;
+          return next;
+        });
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    window.addEventListener("mousemove", onMove, { passive: true });
+    raf = requestAnimationFrame(loop);
+    return () => { window.removeEventListener("mousemove", onMove); cancelAnimationFrame(raf); };
+  }, []);
+
+  return (
+    <>
+      <div ref={dotRef} className="custom-cursor" style={{ left: 0, top: 0 }} />
+      <CursorTrail particles={trail} />
+    </>
+  );
+}
+
+/* The cartoon guide's eyes follow the mouse; only this component re-renders. */
+function TrackedCharacter({ expression }) {
+  const [eye, setEye] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    const target = { x: 0, y: 0 };
+    const cur = { x: 0, y: 0 };
+    let raf = 0;
+    const onMove = (e) => {
+      const el = document.querySelector(".character-wrap");
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
+      const dy = (e.clientY - (r.top + 80)) / window.innerHeight;
+      target.x = Math.max(-1, Math.min(1, dx * 2));
+      target.y = Math.max(-1, Math.min(1, dy * 2));
+    };
+    const loop = () => {
+      const nx = lerp(cur.x, target.x, 0.08);
+      const ny = lerp(cur.y, target.y, 0.08);
+      if (Math.abs(nx - cur.x) > 0.0015 || Math.abs(ny - cur.y) > 0.0015) {
+        cur.x = nx; cur.y = ny;
+        setEye({ x: nx, y: ny });
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
+    raf = requestAnimationFrame(loop);
+    return () => { window.removeEventListener("mousemove", onMove); cancelAnimationFrame(raf); };
+  }, []);
+  return <Character expression={expression} eyeOffset={eye} />;
+}
+
+/* One rAF-throttled scroll loop that feeds every scroll-linked effect via CSS variables. */
+function useScrollFx() {
+  useEffect(() => {
+    const root = document.documentElement;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const vh = window.innerHeight;
+      const max = root.scrollHeight - vh;
+      root.style.setProperty("--scroll-p", max > 0 ? (window.scrollY / max).toFixed(4) : "0");
+
+      const hero = document.getElementById("hero");
+      if (hero) {
+        const r = hero.getBoundingClientRect();
+        hero.style.setProperty("--hp", clamp01(-r.top / r.height).toFixed(4));
+      }
+
+      document.querySelectorAll("[data-band]").forEach((b) => {
+        const r = b.getBoundingClientRect();
+        if (r.bottom < -200 || r.top > vh + 200) return;
+        b.style.setProperty("--bp", clamp01((vh - r.top) / (vh + r.height)).toFixed(4));
+      });
+
+      const tl = document.querySelector("[data-timeline]");
+      if (tl) {
+        const r = tl.getBoundingClientRect();
+        tl.style.setProperty("--tp", clamp01((vh * 0.6 - r.top) / r.height).toFixed(4));
+      }
+
+      const pin = document.querySelector('[data-pin="on"]');
+      if (pin) {
+        const r = pin.getBoundingClientRect();
+        const shift = Number(pin.dataset.shift) || 0;
+        const span = r.height - vh;
+        const p = span > 0 ? clamp01(-r.top / span) : 0;
+        pin.style.setProperty("--pp", p.toFixed(4));
+        const track = pin.querySelector(".projects-track");
+        if (track) track.style.transform = `translate3d(${(-p * shift).toFixed(1)}px, 0, 0)`;
+        const n = Number(pin.dataset.count) || 1;
+        const counter = pin.querySelector("[data-counter]");
+        if (counter) {
+          const idx = String(Math.min(n, Math.floor(p * n) + 1)).padStart(2, "0");
+          if (counter.textContent !== idx) counter.textContent = idx;
+        }
+      }
+    };
+    const request = () => { if (!raf) raf = requestAnimationFrame(update); };
+    window.addEventListener("scroll", request, { passive: true });
+    window.addEventListener("resize", request);
+    update();
+    return () => {
+      window.removeEventListener("scroll", request);
+      window.removeEventListener("resize", request);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
+}
 
 function Character({ expression, eyeOffset }) {
   const expr = expressions[expression] || expressions.wave;
@@ -1278,9 +1497,9 @@ function HeroSection({ scrollToSection }) {
         <div className="symbol symbol-3">★</div>
       </div>
       <div className="hero-content">
-        <h1 className="hero-title">
-          <span className="name-animate" style={{display:"block"}}>SHRIYA</span>
-          <span className="name-animate-2" style={{display:"block",color:"var(--coral)"}}>KOTALA</span>
+        <h1 className="hero-title" aria-label="Shriya Kotala">
+          <span style={{display:"block"}}><SplitText text="SHRIYA" /></span>
+          <span style={{display:"block",color:"var(--coral)"}}><SplitText text="KOTALA" start={6} /></span>
         </h1>
         <p className="hero-sub reveal" style={{transitionDelay:"0.5s"}}>
           AI/ML Engineer building Agentic AI systems, LLM workflows, and production-ready ML applications.
@@ -1298,26 +1517,19 @@ function HeroSection({ scrollToSection }) {
       <div className="hero-portrait reveal" style={{transitionDelay:"0.7s"}}>
         <img src="/headshot.jpg" alt="Shriya Kotala Portrait" />
       </div>
+      <div className="scroll-cue" aria-hidden="true">
+        TURN THE PAGE
+        <span className="scroll-cue-arrow">↓</span>
+      </div>
     </section>
-  );
-}
-
-function WaveDivider({ from, to, flip }) {
-  return (
-    <div style={{display:"block",lineHeight:0,overflow:"hidden",transform:flip?"scaleY(-1)":"none"}}>
-      <svg viewBox="0 0 1440 60" preserveAspectRatio="none" width="100%" height="60">
-        <path d="M0,30 C240,60 480,0 720,30 C960,60 1200,0 1440,30 L1440,60 L0,60 Z" fill={to}/>
-      </svg>
-    </div>
   );
 }
 
 function AboutSection() {
   return (
     <section id="about">
-      <WaveDivider from="var(--cream)" to="var(--cream)"/>
       <div style={{textAlign:"left",marginBottom:0}}>
-        <h2 className="section-title">MISSION PROFILE</h2>
+        <SectionTitle text="MISSION PROFILE" chapter="CHAPTER 01" />
       </div>
       <div className="about-grid">
         <div className="dossier-card reveal-left">
@@ -1415,18 +1627,22 @@ function ExperienceSection() {
   ];
 
   return (
-    <section id="experience" style={{ padding: "80px 60px", background: "var(--cream)", borderTop: "2.5px solid var(--ink)" }}>
-      <div style={{ textAlign: "center", marginBottom: "40px" }}>
-        <h2 className="section-title">SERVICE RECORD</h2>
+    <section id="experience" style={{ padding: "80px 60px", background: "var(--cream)" }}>
+      <div style={{ textAlign: "center", marginBottom: "48px" }}>
+        <SectionTitle text="SERVICE RECORD" chapter="CHAPTER 02" />
         <p className="section-subtitle reveal" style={{ transitionDelay: "0.1s" }}>Professional Experience</p>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: "30px", maxWidth: "900px", margin: "0 auto" }}>
+      <div className="timeline" data-timeline>
+        <div className="timeline-spine" aria-hidden="true"><div className="timeline-spine-fill" /></div>
         {experiences.map((exp, idx) => (
-          <div 
-            key={exp.company + exp.role} 
-            className="comic-panel reveal" 
-            style={{ 
-              transitionDelay: `${0.1 + idx * 0.1}s`,
+          <div key={exp.company + exp.role} className={`timeline-item ${idx % 2 ? "right" : "left"}`}>
+          <div className="timeline-node reveal" aria-hidden="true">
+            <span className="timeline-node-year">{exp.period.split(" ")[1]}</span>
+            <span className="timeline-node-tag">{exp.period.includes("Present") ? "NOW" : `EP.${String(experiences.length - idx).padStart(2, "0")}`}</span>
+          </div>
+          <div
+            className={`comic-panel timeline-card ${idx % 2 ? "reveal-right" : "reveal-left"}`}
+            style={{
               border: "2.5px solid var(--ink)",
               boxShadow: "var(--panel-shadow)",
               padding: "24px",
@@ -1449,6 +1665,7 @@ function ExperienceSection() {
               ))}
             </ul>
           </div>
+          </div>
         ))}
       </div>
     </section>
@@ -1460,7 +1677,7 @@ function SkillsSection() {
   return (
     <section id="skills">
       <div style={{textAlign:"center"}}>
-        <h2 className="section-title">POWER LEVELS</h2>
+        <SectionTitle text="POWER LEVELS" chapter="CHAPTER 03" />
         <p className="section-subtitle reveal" style={{transitionDelay:"0.1s"}}>Skills &amp; Technologies</p>
       </div>
       <div className="skill-categories-grid">
@@ -1468,8 +1685,8 @@ function SkillsSection() {
           <div key={cat.title} className="skill-category-panel reveal" style={{transitionDelay:`${0.1+ci*0.1}s`}}>
             <div className="skill-cat-title">{cat.emoji} {cat.title}</div>
             <div className="skill-tag-cloud">
-              {cat.tags.map(tag => (
-                <span key={tag} className="skill-tag">{tag}</span>
+              {cat.tags.map((tag, ti) => (
+                <span key={tag} className="skill-tag" style={{ "--i": ti }}>{tag}</span>
               ))}
             </div>
           </div>
@@ -1487,7 +1704,7 @@ function SkillsSection() {
 function ProjectCard({ p, i }) {
   const cardRef = useRef(null);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const [showArch, setShowArch] = useState(false);
+  const [flipped, setFlipped] = useState(false);
 
   const onMouseMove = (e) => {
     if (!cardRef.current) return;
@@ -1498,62 +1715,117 @@ function ProjectCard({ p, i }) {
   };
 
   const onMouseLeave = () => setTilt({ x: 0, y: 0 });
+  const flip = (e) => { e.stopPropagation(); setFlipped(f => !f); };
 
   return (
-    <div 
+    <div
       ref={cardRef}
-      className="project-card reveal" 
+      className="project-card reveal"
+      data-flipped={flipped ? "true" : "false"}
       style={{
-        transitionDelay: `${0.1 + i * 0.15}s`,
+        transitionDelay: `${(i % 3) * 0.12}s`,
         transform: `perspective(1000px) rotateX(${tilt.y}deg) rotateY(${tilt.x}deg) translateZ(10px)`
       }}
       onMouseMove={onMouseMove}
       onMouseLeave={onMouseLeave}
     >
-      <div className="project-shine" />
-      <div className="project-top">
-        <span className="project-num">#{p.id}</span>
-        <span className="status-badge" style={{background:p.statusColor}}>{p.status}</span>
-      </div>
-      <div className="project-title">{p.title}</div>
-      <p className="project-desc">{p.description}</p>
-      <div className="project-metric">STAT: {p.metric}</div>
-      <div className="project-tags">{p.tags.map(t=><span key={t} className="project-tag">{t}</span>)}</div>
-      <div className="project-card-actions">
-        <a className="project-link" href={p.link} target="_blank" rel="noreferrer">VIEW ON GITHUB →</a>
-        {p.demo && (
-          <a className="project-link" href={p.demo} target="_blank" rel="noreferrer">LIVE DEMO →</a>
-        )}
-        {p.architecture && (
-          <button
-            className="project-link project-arch-btn"
-            onClick={(e) => { e.stopPropagation(); setShowArch(s => !s); }}
-          >
-            {showArch ? 'CLOSE ↑' : 'ARCHITECTURE →'}
-          </button>
-        )}
-      </div>
-      {p.architecture && showArch && (
-        <div className="arch-panel">
-          <div className="arch-title">⚡ SYSTEM ARCHITECTURE</div>
-          <pre className="arch-flow">{p.architecture}</pre>
+      <div className="project-card-inner">
+        <div className="project-face project-front" inert={flipped}>
+          <div className="project-shine" />
+          <div className="project-top">
+            <span className="project-num">#{p.id}</span>
+            <span className="status-badge" style={{background:p.statusColor}}>{p.status}</span>
+          </div>
+          <div className="project-title">{p.title}</div>
+          <p className="project-desc">{p.description}</p>
+          <div className="project-metric">STAT: {p.metric}</div>
+          <div className="project-tags">{p.tags.map(t=><span key={t} className="project-tag">{t}</span>)}</div>
+          <div className="project-card-actions">
+            <a className="project-link" href={p.link} target="_blank" rel="noreferrer">VIEW ON GITHUB →</a>
+            {p.demo && (
+              <a className="project-link" href={p.demo} target="_blank" rel="noreferrer">LIVE DEMO →</a>
+            )}
+            {p.architecture && (
+              <button className="project-link project-arch-btn" onClick={flip}>FLIP: ARCHITECTURE ↻</button>
+            )}
+          </div>
         </div>
-      )}
+        {p.architecture && (
+          <div className="project-face project-back" inert={!flipped}>
+            <div className="project-top">
+              <span className="project-num">#{p.id}</span>
+              <span className="arch-title">⚡ SYSTEM ARCHITECTURE</span>
+            </div>
+            <div className="project-title">{p.title}</div>
+            <pre className="arch-flow">{p.architecture}</pre>
+            <div className="project-card-actions">
+              <button className="project-link project-arch-btn" onClick={flip}>↺ BACK TO FILE</button>
+              <a className="project-link" href={p.link} target="_blank" rel="noreferrer">GITHUB →</a>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
+/* On roomy desktop screens the case files become a pinned, sideways-scrolling reel;
+   elsewhere (or with reduced motion) they stay a normal grid. */
 function ProjectsSection() {
+  const secRef = useRef(null);
+  const trackRef = useRef(null);
+  const [pinned, setPinned] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1100px) and (min-height: 760px) and (prefers-reduced-motion: no-preference)");
+    const apply = () => setPinned(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+
+  useEffect(() => {
+    const sec = secRef.current, track = trackRef.current;
+    if (!sec || !track) return;
+    if (!pinned) {
+      sec.style.height = "";
+      track.style.transform = "";
+      return;
+    }
+    const measure = () => {
+      const shift = Math.max(0, track.scrollWidth - window.innerWidth);
+      sec.dataset.shift = String(shift);
+      sec.style.height = `${window.innerHeight + shift}px`;
+      window.dispatchEvent(new Event("scroll"));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(track);
+    window.addEventListener("resize", measure);
+    return () => { ro.disconnect(); window.removeEventListener("resize", measure); };
+  }, [pinned]);
+
   return (
-    <section id="projects">
-      <div style={{textAlign:"center"}}>
-        <h2 className="section-title">CASE FILES</h2>
-        <p className="section-subtitle reveal" style={{transitionDelay:"0.1s"}}>Selected Projects</p>
-      </div>
-      <div className="projects-grid">
-        {projects.map((p,i)=>(
-          <ProjectCard key={p.id} p={p} i={i} />
-        ))}
+    <section id="projects" ref={secRef} className={pinned ? "is-pinned" : ""}
+      data-pin={pinned ? "on" : "off"} data-count={projects.length}>
+      <div className={pinned ? "projects-pin" : undefined}>
+        {pinned && <div className="projects-bgword" aria-hidden="true">CASE FILES ★ CASE FILES</div>}
+        <div className="projects-head">
+          <SectionTitle text="CASE FILES" chapter="CHAPTER 04" />
+          <p className="section-subtitle reveal" style={{transitionDelay:"0.1s"}}>Selected Projects</p>
+          {pinned && (
+            <div className="projects-counter" aria-hidden="true">
+              FILE <span className="projects-counter-num" data-counter>01</span> / {String(projects.length).padStart(2, "0")}
+              <span className="projects-hint">KEEP SCROLLING →</span>
+            </div>
+          )}
+        </div>
+        <div ref={trackRef} className={pinned ? "projects-track" : "projects-grid"}>
+          {projects.map((p,i)=>(
+            <ProjectCard key={p.id} p={p} i={i} />
+          ))}
+        </div>
+        {pinned && <div className="projects-rail" aria-hidden="true"><div className="projects-rail-fill" /></div>}
       </div>
     </section>
   );
@@ -1564,7 +1836,7 @@ function ContactSection({ formData, setFormData, handleSend }) {
   return (
     <section id="contact">
       <div style={{textAlign:"center"}}>
-        <h2 className="section-title">LET'S CONNECT</h2>
+        <SectionTitle text="LET'S CONNECT" chapter="CHAPTER 05" />
         <p className="section-subtitle reveal dots-anim" style={{transitionDelay:"0.1s",color:"var(--teal)"}}>To Be Continued</p>
       </div>
       <div className="contact-icons">
@@ -1696,22 +1968,12 @@ export default function Portfolio() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [expression, setExpression] = useState("wave");
-  const [cursorPos, setCursorPos] = useState({x:-100,y:-100});
-  const [cursorHovered, setCursorHovered] = useState(false);
-  const [skillsVisible, setSkillsVisible] = useState(false);
   const [formData, setFormData] = useState({name:"",email:"",msg:""});
-  const [eyeOffset, setEyeOffset] = useState({x:0,y:0});
   const [bursts, setBursts] = useState([]);
-  const [trail, setTrail] = useState([]);
 
-  const cursorRef = useRef({x:-100,y:-100});
-  const targetRef = useRef({x:-100,y:-100});
-  const eyeTargetRef = useRef({x:0,y:0});
-  const eyeCurrRef = useRef({x:0,y:0});
-  const rafRef = useRef(null);
   const burstIdRef = useRef(0);
-  const trailIdRef = useRef(0);
-  const lastTrailPos = useRef({x:0,y:0});
+
+  useScrollFx();
 
   const getContextText = useCallback((section) => {
     const table = {
@@ -1747,85 +2009,16 @@ export default function Portfolio() {
     };
   }, [activeSection]);
 
-  // Cursor tracking
-  useEffect(()=>{
-    const onMove = e=>{
-      targetRef.current = {x:e.clientX, y:e.clientY};
-      
-      // Spawn trail particles if moved enough
-      const dist = Math.hypot(e.clientX - lastTrailPos.current.x, e.clientY - lastTrailPos.current.y);
-      if (dist > 25) {
-        const id = ++trailIdRef.current;
-        const p = {
-          id, x: e.clientX, y: e.clientY,
-          opacity: 0.6, size: Math.random() * 6 + 2,
-          color: Math.random() > 0.5 ? 'var(--yellow)' : 'var(--coral)',
-          type: Math.random() > 0.7 ? 'star' : 'dot',
-          angle: Math.random() * 360
-        };
-        setTrail(prev => [...prev.slice(-15), p]);
-        lastTrailPos.current = {x:e.clientX, y:e.clientY};
-      }
-
-      // eye tracking relative to character center
-      const charEl = document.querySelector(".character-wrap");
-      if(charEl){
-        const r = charEl.getBoundingClientRect();
-        const cx = r.left + r.width/2;
-        const cy = r.top + 80;
-        const dx = (e.clientX - cx)/window.innerWidth;
-        const dy = (e.clientY - cy)/window.innerHeight;
-        eyeTargetRef.current = {x:Math.max(-1,Math.min(1,dx*2)), y:Math.max(-1,Math.min(1,dy*2))};
-      }
-      // hover detection
-      const el = document.elementFromPoint(e.clientX,e.clientY);
-      const hoverable = el && (el.closest("button")||el.closest("a")||el.closest(".project-card")||el.closest(".contact-icon-btn")||el.closest(".nav-link")||el.closest(".btn-send")||el.closest(".project-tag")||el.closest(".badge"));
-      setCursorHovered(!!hoverable);
-    };
-
-    const onClick = e => {
-      const el = document.elementFromPoint(e.clientX, e.clientY);
-      const clickable = el && (
-        el.closest("button") || 
-        el.closest("a") || 
-        el.closest(".project-card") || 
-        el.closest(".contact-icon-btn") || 
-        el.closest(".nav-link") || 
-        el.closest(".btn-send") ||
-        el.closest(".project-tag") ||
-        el.closest(".badge")
-      );
-      // Spawn burst for clicks everywhere, but prioritize contextual text for interactive elements
-      addBurst(e.clientX, e.clientY);
-    };
-
-    window.addEventListener("mousemove",onMove);
-    window.addEventListener("mousedown", onClick); // use mousedown for snappier feedback
-
-    const loop = ()=>{
-      cursorRef.current.x = lerp(cursorRef.current.x, targetRef.current.x, 0.15);
-      cursorRef.current.y = lerp(cursorRef.current.y, targetRef.current.y, 0.15);
-      eyeCurrRef.current.x = lerp(eyeCurrRef.current.x, eyeTargetRef.current.x, 0.08);
-      eyeCurrRef.current.y = lerp(eyeCurrRef.current.y, eyeTargetRef.current.y, 0.08);
-      setCursorPos({x:cursorRef.current.x, y:cursorRef.current.y});
-      setEyeOffset({x:eyeCurrRef.current.x, y:eyeCurrRef.current.y});
-      
-      // Decay trail
-      setTrail(prev => prev.map(p => ({...p, opacity: p.opacity - 0.02})).filter(p => p.opacity > 0));
-
-      rafRef.current = requestAnimationFrame(loop);
-    };
-    rafRef.current = requestAnimationFrame(loop);
-    return ()=>{ 
-      window.removeEventListener("mousemove",onMove); 
-      window.removeEventListener("mousedown", onClick);
-      cancelAnimationFrame(rafRef.current); 
-    };
-  },[addBurst]);
+  // Comic bursts on click (cursor + eye tracking live in CursorLayer / TrackedCharacter)
+  useEffect(() => {
+    const onDown = (e) => addBurst(e.clientX, e.clientY);
+    window.addEventListener("mousedown", onDown);
+    return () => window.removeEventListener("mousedown", onDown);
+  }, [addBurst]);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -1837,10 +2030,9 @@ export default function Portfolio() {
         if(e.isIntersecting){
           setActiveSection(e.target.id);
           setExpression(sectionExpressions[e.target.id]||"wave");
-          if(e.target.id==="skills") setSkillsVisible(true);
         }
       });
-    },{threshold:0.4});
+    },{rootMargin:"-45% 0px -45% 0px", threshold:0});
     sections.forEach(id=>{ const el=document.getElementById(id); if(el) obs.observe(el); });
     return ()=>obs.disconnect();
   },[]);
@@ -1848,7 +2040,14 @@ export default function Portfolio() {
   // Reveal observer
   useEffect(()=>{
     const obs = new IntersectionObserver(entries=>{
-      entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add("visible"); });
+      entries.forEach(e=>{
+        if(!e.isIntersecting) return;
+        // Start the ink-wipe animation in step with the element's staggered transition delay
+        const delay = getComputedStyle(e.target).transitionDelay.split(",")[0];
+        if (delay && delay !== "0s") e.target.style.animationDelay = delay;
+        e.target.classList.add("visible");
+        obs.unobserve(e.target);
+      });
     },{threshold:0.15});
     document.querySelectorAll(".reveal,.reveal-left,.reveal-right,.section-title").forEach(el=>obs.observe(el));
     return ()=>obs.disconnect();
@@ -1879,11 +2078,9 @@ export default function Portfolio() {
 
   return (
     <>
-      <style>{STYLES}</style>
+      <style>{STYLES + MOTION_STYLES}</style>
       <CurtainIntro key={curtainKey} theme={theme} />
-      {/* Custom cursor */}
-      <div className={`custom-cursor${cursorHovered?" hovered":""}`}
-        style={{left:cursorPos.x,top:cursorPos.y}}/>
+      <CursorLayer />
       {/* Navbar */}
       <nav className={`navbar${isScrolled?" scrolled":""}`}>
         <a className="navbar-logo" href="#hero" onClick={e=>{e.preventDefault();scrollToSection("hero");}}></a>
@@ -1918,19 +2115,25 @@ export default function Portfolio() {
             </div>
           </button>
         </div>
+        <div className="page-progress" aria-hidden="true"><div className="page-progress-fill" /></div>
       </nav>
+      <ChapterHud section={activeSection} />
       {/* Character */}
-      <Character expression={expression} eyeOffset={eyeOffset}/>
-      {/* Sections */}
+      <TrackedCharacter expression={expression}/>
+      {/* Sections, read like chapters of a comic with narrator bands between them */}
       <HeroSection scrollToSection={scrollToSection}/>
+      <CaptionBand caption="OUR STORY BEGINS…" word="ORIGIN STORY" />
       <AboutSection/>
+      <CaptionBand caption="MEANWHILE, ON THE JOB…" word="SERVICE RECORD" />
       <ExperienceSection/>
+      <CaptionBand caption="AFTER YEARS OF TRAINING…" word="POWER LEVELS" />
       <SkillsSection/>
+      <CaptionBand caption="AND THEN SHE STARTED BUILDING…" word="CASE FILES" />
       <ProjectsSection/>
+      <CaptionBand caption="TO BE CONTINUED… WITH YOU?" word="LET'S CONNECT" />
       <ContactSection formData={formData} setFormData={setFormData} handleSend={handleSend}/>
       
       {/* Immersive Overlay Systems */}
-      <CursorTrail particles={trail}/>
       {bursts.map(b => (
         <ComicBurst key={b.id} {...b} />
       ))}
